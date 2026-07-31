@@ -7,9 +7,9 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
 	integrations: [
 		starlight({
-			title: 'PyGo Framework',
+			title: 'PyGo',
 			social: [
-				{ icon: 'github', label: 'GitHub', href: 'https://github.com/Ander-Labs/pygo-framework' },
+				{ icon: 'github', label: 'GitHub', href: 'https://github.com/Ander-Labs/pygo' },
 				{ icon: 'x.com', label: 'Twitter', href: 'https://twitter.com/pygo_framework' },
 				{ icon: 'discord', label: 'Discord', href: 'https://discord.gg/pygo' },
 			],
@@ -58,9 +58,8 @@ export default defineConfig({
 				{
 					label: 'Resources',
 					items: [
-						{ label: 'GitHub Repository', link: 'https://github.com/Ander-Labs/pygo-framework' },
-						{ label: 'Report an Issue', link: 'https://github.com/Ander-Labs/pygo-framework/issues' },
-						{ label: 'PyGo Framework', link: 'https://github.com/Ander-Labs/pygo-framework' },
+						{ label: 'GitHub Repository', link: 'https://github.com/Ander-Labs/pygo' },
+						{ label: 'Report an Issue', link: 'https://github.com/Ander-Labs/pygo/issues' },
 					],
 				},
 			],
