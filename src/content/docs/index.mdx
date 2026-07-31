@@ -1,50 +1,83 @@
 ---
-title: Welcome to Starlight
-description: Get started building your docs site with Starlight.
-template: splash # Remove or comment out this line to display the site sidebar on this page.
+title: PyGo Framework — Ultralight Go + Python Full-Stack Framework
+description: PyGo is a monolithic Go+Python+HTMX framework with a 1:1 isomorphic DSL, ultra-light dependencies, and Messagepack+UDS interoperation. Built for speed, simplicity, and developer experience.
+template: splash
 hero:
   title: |
-    Welcome to Starlight with
+    Build full-stack apps with
     <span
       class="font-black text-transparent
         bg-clip-text bg-gradient-to-b
-        from-accent-700 to-accent-400
-        dark:from-accent-500 dark:to-accent-200"
+        from-accent-500 to-accent-700
+        dark:from-accent-300 dark:to-accent-400"
     >
-      Tailwind
+      PyGo
     </span>
-  tagline: Congrats on setting up a new Starlight project!
+  tagline: "The ultralight Go+Python+HTMX framework for monoliths that scale."
   image:
     file: ../../assets/houston.webp
   actions:
-    - text: Example Guide
-      link: /guides/example/
+    - text: Get Started
+      link: /guides/getting-started/
       icon: right-arrow
-    - text: Read the Starlight docs
-      link: https://starlight.astro.build
+    - text: View on GitHub
+      link: https://github.com/Ander-Labs/pygo-framework
       icon: external
       variant: minimal
 ---
-
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-## Next steps
+## Why PyGo?
 
 <CardGrid stagger>
-	<Card title="Update content" icon="pencil">
-		Edit `src/content/docs/index.mdx` to see this page change.
-	</Card>
-	<Card title="Change page layout" icon="document">
-		Delete `template: splash` in `src/content/docs/index.mdx` to display a
-		sidebar on this page.
-	</Card>
-	<Card title="Add new content" icon="add-document">
-		Add Markdown or MDX files to `src/content/docs` to create new pages.
-	</Card>
-	<Card title="Configure your site" icon="setting">
-		Edit your `sidebar` and other config in `astro.config.mjs`.
-	</Card>
-	<Card title="Read the docs" icon="open-book">
-		Learn more in [the Starlight Docs](https://starlight.astro.build/).
-	</Card>
+<Card title="Go Native Networking" icon="globe">
+  Uses Go's native `net/http` and `database/sql` — no heavy frameworks like Gin or SQLAlchemy bloat.
+</Card>
+<Card title="Python stdlib" icon="code">
+  Leverages Python's standard library. Zero heavy frameworks. Ultra-light and fast.
+</Card>
+<Card title="Isomorphic DSL" icon="sync">
+  Write `.pgo` files once. Generates 1:1 Python (`gen_py`) and mechanical Go code (`gen_go`).
+</Card>
+<Card title="Messagepack + UDS" icon="plug">
+  Go and Python interoperate via MessagePack over Unix Domain Sockets (UDS).
+</Card>
+<Card title="HTMX First" icon="html">
+  Server-driven UI with HTMX. No client-side JavaScript framework bloat.
+</Card>
+<Card title="DevX Focused" icon="lightning-bolt">
+  Simple, fast, secure — designed for developer happiness and minimal setup.
+</Card>
+</CardGrid>
+
+## Features
+
+- **Enum Types**: Native enum support with compile-time validation
+- **ForeignKey & JOINs**: Automatic JOIN generation and relationship handling
+- **Array[T] / Map[K]V**: Generic collection types with full type safety
+- **Optional**: Explicit nullability without `None` ambiguity
+- **Scalars**: UUID, Email, DateTime — validated at compile time
+- **Transpiler**: AST visitor that mechanically generates Go and Python code
+
+## What's Included
+
+<Card title="PyGo Framework" icon="open-book">
+  Full-stack monolithic framework with Go backend (net/http + database/sql) and Python runtime, communicating via MessagePack.
+</Card>
+
+## Next Steps
+
+<CardGrid stagger>
+<Card title="Getting Started" icon="rocket">
+  Learn how to install PyGo and build your first app in minutes.
+</Card>
+<Card title="Architecture Guide" icon="globe">
+  Understand how PyGo's Go+Python+HTMX monolith works under the hood.
+</Card>
+<Card title="Feature Reference" icon="document">
+  Explore PyGo's typed DSL, transpiler, and code generation pipeline.
+</Card>
+<Card title="API Reference" icon="setting">
+  Full CLI, runtime, and transpiler API documentation.
+</Card>
 </CardGrid>

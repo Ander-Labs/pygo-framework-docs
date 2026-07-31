@@ -1,53 +1,73 @@
-# Starlight Starter Kit: Tailwind
+# PyGo Framework Docs
 
-[![Built with Starlight](https://astro.badg.es/v2/built-with-starlight/tiny.svg)](https://starlight.astro.build)
+Documentation for the [PyGo Framework](https://github.com/Ander-Labs/pygo-framework) — an ultralight Go+Python+HTMX full-stack framework.
 
-```
-pnpm create astro@latest -- --template starlight/tailwind
-```
+## Stack
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+- **Astro 7** + **Starlight 0.41.5**
+- **Tailwind CSS 4** for styling
+- **pnpm** as package manager
 
-## 🚀 Project Structure
+## Development
 
-Inside of your Astro + Starlight project, you'll see the following folders and files:
+Install dependencies:
 
-```
-.
-├── public/
-├── src/
-│   ├── assets/
-│   ├── content/
-│   │   └── docs/
-│   ├── styles/
-│   │   └── global.css
-│   └── content.config.ts
-├── astro.config.mjs
-├── package.json
-└── tsconfig.json
+```bash
+pnpm install
 ```
 
-Starlight looks for `.md` or `.mdx` files in the `src/content/docs/` directory. Each file is exposed as a route based on its file name.
+Start the dev server:
 
-Images can be added to `src/assets/` and embedded in Markdown with a relative link.
+```bash
+pnpm dev
+```
 
-Static assets, like favicons, can be placed in the `public/` directory.
+Build for production:
 
-The project includes [Tailwind CSS](https://starlight.astro.build/guides/css-and-tailwind/#tailwind-css) for styling. Customize your design by modifying `src/styles/global.css`.
+```bash
+pnpm build
+```
 
-## 🧞 Commands
+Preview the production build:
 
-All commands are run from the root of the project, from a terminal:
+```bash
+pnpm preview
+```
 
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `pnpm install`             | Installs dependencies                            |
-| `pnpm dev`             | Starts local dev server at `localhost:4321`      |
-| `pnpm build`           | Build your production site to `./dist/`          |
-| `pnpm preview`         | Preview your build locally, before deploying     |
-| `pnpm astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `pnpm astro -- --help` | Get help using the Astro CLI                     |
+## Documentation Structure
 
-## 👀 Want to learn more?
+```
+src/content/docs/
+├── index.mdx          # English homepage (splash)
+├── guides/
+│   ├── welcome.md
+│   ├── getting-started.md
+│   ├── installation.md
+│   ├── architecture.md
+│   └── core-concepts.md
+├── features/
+│   ├── enum.md
+│   ├── foreignkey.md
+│   ├── array.md
+│   ├── map.md
+│   ├── optional.md
+│   └── scalars.md
+└── reference/
+    ├── cli.md
+    ├── configuration.md
+    ├── runtime-api.md
+    └── transpiler-api.md
+```
 
-Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).
+Spanish translations live under `src/content/docs/es/`.
+
+## PyGo Color Palette
+
+- **Blue**: `#2563EB` (primary)
+- **Green**: `#10B981` (accent)
+- **Yellow**: `#F59E0B` (warning)
+- **Dark**: `#0F172A` (background)
+
+## License
+
+MIT

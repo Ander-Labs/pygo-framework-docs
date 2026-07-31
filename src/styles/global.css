@@ -10,20 +10,27 @@
 	https://starlight.astro.build/guides/css-and-tailwind/#styling-starlight-with-tailwind
 	*/
 
-	/* Generated accent color palettes. */
---color-accent-200: #acd3bf;
---color-accent-600: #007953;
---color-accent-900: #003d27;
---color-accent-950: #072b1d;
-/* Generated gray color palettes. */
---color-gray-100: #f4f6fc;
---color-gray-200: #e9eef9;
---color-gray-300: #bcc2cf;
---color-gray-400: #808ba4;
---color-gray-500: #4d586f;
---color-gray-700: #2e384d;
---color-gray-800: #1d263a;
---color-gray-900: #141821;
+	/* PyGo color palette: Blue (#2563EB), Green (#10B981), Yellow (#F59E0B), Dark (#0F172A) */
+	--color-accent-50: #e0f2fe;
+	--color-accent-100: #bae6fd;
+	--color-accent-200: #7dd3fc;
+	--color-accent-300: #38bdf8;
+	--color-accent-400: #38b2ac;
+	--color-accent-500: #2563EB;
+	--color-accent-600: #0ea5e9;
+	--color-accent-700: #10B981;
+	--color-accent-800: #0F172A;
+	--color-accent-900: #1e293b;
+	--color-accent-950: #0F172A;
+	/* Generated gray color palettes. */
+	--color-gray-100: #f4f6fc;
+	--color-gray-200: #e9eef9;
+	--color-gray-300: #bcc2cf;
+	--color-gray-400: #808ba4;
+	--color-gray-500: #4d586f;
+	--color-gray-700: #2e384d;
+	--color-gray-800: #1d263a;
+	--color-gray-900: #141821;
 }
 
 /*

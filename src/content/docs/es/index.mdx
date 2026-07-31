@@ -1,0 +1,83 @@
+---
+title: PyGo Framework — Framework Full-Stack Ultraligero Go + Python
+description: PyGo es un framework monolítico Go+Python+HTMX con un DSL isomórfico 1:1, dependencias ultraligeras e inter-operabilidad Messagepack+UDS. Construido para velocidad, simplicidad y experiencia de desarrollo.
+template: splash
+hero:
+  title: |
+    Construye aplicaciones full-stack con
+    <span
+      class="font-black text-transparent
+        bg-clip-text bg-gradient-to-b
+        from-accent-500 to-accent-700
+        dark:from-accent-300 dark:to-accent-400"
+    >
+      PyGo
+    </span>
+  tagline: "El framework ultraligero Go+Python+HTMX para monolitos que escalan."
+  image:
+    file: ../../assets/houston.webp
+  actions:
+    - text: Comenzar
+      link: /es/guides/getting-started/
+      icon: right-arrow
+    - text: Ver en GitHub
+      link: https://github.com/Ander-Labs/pygo-framework
+      icon: external
+      variant: minimal
+---
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## ¿Por qué PyGo?
+
+<CardGrid stagger>
+<Card title="Redes Nativas de Go" icon="globe">
+  Usa los componentes nativos de Go `net/http` y `database/sql` — sin frameworks pesados como Gin o SQLAlchemy.
+</Card>
+<Card title="Python stdlib" icon="code">
+  Aprovecha la biblioteca estándar de Python. Sin frameworks pesados. Ultra ligero y rápido.
+</Card>
+<Card title="DSL Isomórfica" icon="sync">
+  Escribe archivos `.pgo` una sola vez. Genera código Python 1:1 (`gen_py`) y código Go mecánico (`gen_go`).
+</Card>
+<Card title="Messagepack + UDS" icon="plug">
+  Go y Python interoperan vía MessagePack sobre Sockets de Dominio Unix (UDS).
+</Card>
+<Card title="HTMX First" icon="html">
+  UI impulsada por el servidor con HTMX. Sin bloat de frameworks JavaScript.
+</Card>
+<Card title="Enfoque en DX" icon="lightning-bolt">
+  Simple, rápido, seguro — diseñado para la felicidad del desarrollador y configuración mínima.
+</Card>
+</CardGrid>
+
+## Características
+
+- **Enum Types**: Soporte nativo de enums con validación en tiempo de compilación
+- **ForeignKey & JOINs**: Generación automática de JOINs y manejo de relaciones
+- **Array[T] / Map[K]V**: Tipos de colección genéricos con seguridad de tipos completa
+- **Optional**: Nulidad explícita sin ambigüedad de `None`
+- **Scalars**: UUID, Email, DateTime — validados en tiempo de compilación
+- **Transpiler**: Visitor AST que genera mecánicamente código Go y Python
+
+## Qué Incluye
+
+<Card title="PyGo Framework" icon="open-book">
+  Framework full-stack monolítico con backend en Go (net/http + database/sql) y runtime en Python, comunicándose vía MessagePack.
+</Card>
+
+## Próximos Pasos
+
+<CardGrid stagger>
+<Card title="Comenzar" icon="rocket">
+  Aprende a instalar PyGo y construir tu primera aplicación en minutos.
+</Card>
+<Card title="Guía de Arquitectura" icon="globe">
+  Entiende cómo funciona el monolito Go+Python+HTMX de PyGo bajo el capó.
+</Card>
+<Card title="Referencia de Características" icon="document">
+  Explora el DSL tipado, el transpiler y el pipeline de generación de código de PyGo.
+</Card>
+<Card title="Referencia API" icon="setting">
+  Documentación completa de CLI, runtime y transpiler API.
+</Card>
+</CardGrid>
