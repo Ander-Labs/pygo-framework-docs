@@ -1,1 +1,45 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><path fill-rule="evenodd" d="M81 36 64 0 47 36l-1 2-9-10a6 6 0 0 0-9 9l10 10h-2L0 64l36 17h2L28 91a6 6 0 1 0 9 9l9-10 1 2 17 36 17-36v-2l9 10a6 6 0 1 0 9-9l-9-9 2-1 36-17-36-17-2-1 9-9a6 6 0 1 0-9-9l-9 10v-2Zm-17 2-2 5c-4 8-11 15-19 19l-5 2 5 2c8 4 15 11 19 19l2 5 2-5c4-8 11-15 19-19l5-2-5-2c-8-4-15-11-19-19l-2-5Z" clip-rule="evenodd"/><path d="M118 19a6 6 0 0 0-9-9l-3 3a6 6 0 1 0 9 9l3-3Zm-96 4c-2 2-6 2-9 0l-3-3a6 6 0 1 1 9-9l3 3c3 2 3 6 0 9Zm0 82c-2-2-6-2-9 0l-3 3a6 6 0 1 0 9 9l3-3c3-2 3-6 0-9Zm96 4a6 6 0 0 1-9 9l-3-3a6 6 0 1 1 9-9l3 3Z"/><style>path{fill:#000}@media (prefers-color-scheme:dark){path{fill:#fff}}</style></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Background -->
+  <rect width="512" height="512" rx="90" fill="#0F172A"/>
+  
+  <!-- Fennec fox head (basic silhouette) -->
+  <circle cx="256" cy="220" r="95" fill="#ff9540"/>
+  
+  <!-- Ears -->
+  <path d="M170,140 Q160,90 180,140 Q170,150 170,140 Z" fill="#ff9540"/>
+  <path d="M342,140 Q352,90 332,140 Q343,150 342,140 Z" fill="#ff9540"/>
+  
+  <!-- Inner ear (white) -->
+  <path d="M168,142 Q158,100 175,140 Q168,145 168,142 Z" fill="#fff9e6"/>
+  <path d="M344,142 Q354,100 337,140 Q345,145 344,142 Z" fill="#fff9e6"/>
+  
+  <!-- Eyes background -->
+  <circle cx="215" cy="220" r="35" fill="#ffffff"/>
+  <circle cx="297" cy="220" r="35" fill="#ffffff"/>
+  
+  <!-- Monocle (left eye) -->
+  <circle cx="215" cy="220" r="28" fill="none" stroke="#00ffff" stroke-width="3"/>
+  <path d="M190,220 Q215,195 240,220" stroke="#00ffff" stroke-width="3" fill="none"/>
+  
+  <!-- Right eye (blue) -->
+  <circle cx="297" cy="220" r="20" fill="#4a90ff"/>
+  
+  <!-- Circuit lines on face -->
+  <path d="M210,255 Q230,245 240,265 Q255,285 255,275 Q275,265 285,285" stroke="#00ffff" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M260,300 Q270,290 285,305 Q295,315 275,320" stroke="#f59e0b" stroke-width="3" fill="none" stroke-linecap="round"/>
+  
+  <!-- Nose -->
+  <ellipse cx="256" cy="265" rx="8" ry="6" fill="#000000"/>
+  
+  <!-- Smile -->
+  <path d="M240,300 Q256,315 272,300" stroke="#000000" stroke-width="2" fill="none" stroke-linecap="round"/>
+  
+  <!-- P logo on chest -->
+  <defs>
+    <linearGradient id="pGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00ffff"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <text x="256" y="420" text-anchor="middle" font-family="Arial, sans-serif" font-size="140" font-weight="bold" fill="url(#pGradient)">P</text>
+</svg>

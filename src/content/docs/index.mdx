@@ -14,8 +14,6 @@ hero:
       PyGo
     </span>
   tagline: "The ultralight Go+Python+HTMX framework for monoliths that scale."
-  image:
-    file: ../../assets/houston.webp
   actions:
     - text: Get Started
       link: /guides/getting-started/
@@ -59,11 +57,28 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 - **Scalars**: UUID, Email, DateTime, URL, Phone, Decimal — validated at compile time
 - **Transpiler**: AST visitor that mechanically generates Go and Python code
 
-## What's Included
+## What's Included (v1.0.0)
 
-<Card title="PyGo Framework" icon="open-book">
-  Full-stack monolithic framework with Go backend (net/http + database/sql) and Python runtime, communicating via MessagePack over UDS.
-</Card>
+| Component | Status |
+|-----------|--------|
+| Enum Types | ✅ Complete |
+| ForeignKey & JOINs | ✅ Complete |
+| Array[T] / Map[K]V | ✅ Complete |
+| Optional (`Type?`) | ✅ Complete |
+| UUID, Email, DateTime | ✅ Complete |
+| AST Visitor Transpiler | ✅ Complete |
+| Code Generation (gen_py.py + gen_go.go) | ✅ Complete |
+| MessagePack + UDS Interop | ✅ Complete |
+| Hot Reload | ✅ Complete |
+| Multi-tenancy | ✅ Complete |
+| Background Jobs | ✅ Complete |
+
+## Frozen Until Stable
+
+The following are frozen (not started) until v1.0.0:
+
+- PyGo Cloud, Mobile, Desktop, Marketplace, MCP, IDE extensions
+- Native WebSockets, File Upload, Asset Pipeline, Advanced i18n
 
 ## Next Steps
 

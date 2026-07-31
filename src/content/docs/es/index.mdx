@@ -1,5 +1,5 @@
 ---
-title: PyGo Framework — Framework Full-Stack Ultraligero Go + Python
+title: PyGo — Framework Full-Stack Ultraligero Go + Python
 description: PyGo es un framework monolítico Go+Python+HTMX con un DSL isomórfico 1:1, dependencias ultraligeras e inter-operabilidad Messagepack+UDS. Construido para velocidad, simplicidad y experiencia de desarrollo.
 template: splash
 hero:
@@ -14,8 +14,6 @@ hero:
       PyGo
     </span>
   tagline: "El framework ultraligero Go+Python+HTMX para monolitos que escalan."
-  image:
-    file: ../../../assets/houston.webp
   actions:
     - text: Comenzar
       link: /es/guides/getting-started/
@@ -59,11 +57,28 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 - **Scalars**: UUID, Email, DateTime — validados en tiempo de compilación
 - **Transpiler**: Visitor AST que genera mecánicamente código Go y Python
 
-## Qué Incluye
+## Qué Incluye (v1.0.0)
 
-<Card title="PyGo Framework" icon="open-book">
-  Framework full-stack monolítico con backend en Go (net/http + database/sql) y runtime en Python, comunicándose vía MessagePack.
-</Card>
+| Componente | Estado |
+|------------|--------|
+| Enum Types | ✅ Completo |
+| ForeignKey & JOINs | ✅ Completo |
+| Array[T] / Map[K]V | ✅ Completo |
+| Optional (`Type?`) | ✅ Completo |
+| UUID, Email, DateTime | ✅ Completo |
+| AST Visitor Transpiler | ✅ Completo |
+| Code Generation (gen_py.py + gen_go.go) | ✅ Completo |
+| MessagePack + UDS Interoperability | ✅ Completo |
+| Hot Reload | ✅ Completo |
+| Multi-tenancy | ✅ Completo |
+| Background Jobs | ✅ Completo |
+
+## Congelado Hasta v1.0.0
+
+Los siguientes están congelados (no iniciados):
+
+- PyGo Cloud, Mobile, Desktop, Marketplace, MCP, Extensiones IDE
+- WebSockets nativo, File Upload, Asset Pipeline, i18n avanzado
 
 ## Próximos Pasos
 

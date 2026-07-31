@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://pygo-docs.vercel.app',
 	integrations: [
 		starlight({
 			title: 'PyGo',
@@ -69,4 +70,5 @@ export default defineConfig({
 	vite: {
 		plugins: [tailwindcss()],
 	},
+	publicDir: './public',
 });
