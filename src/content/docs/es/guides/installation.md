@@ -58,17 +58,21 @@ Esto instala desde GitHub releases: `Ander-Labs/pygo`.
 ### Opción 2: Desde el código fuente
 
 ```bash
-git clone https://github.com/Ander-Labs/pygo-framework.git
-cd pygo-framework
+git clone https://github.com/Ander-Labs/pygo.git
+cd pygo
 go build -o pygo ./cmd/pygo
 sudo mv pygo /usr/local/bin/
 ```
 
-### Opción 3: Desde PyPI
+### Opción 3: Desde GitHub Releases (cuando esté disponible)
 
 ```bash
-pip install pygo-framework
+# Descargar el último release (Linux)
+curl -L https://github.com/Ander-Labs/pygo/releases/latest/download/pygo-linux-amd64 -o /usr/local/bin/pygo
+chmod +x /usr/local/bin/pygo
 ```
+
+> **Nota:** El paquete PyPI (`pip install pygo-framework`) aún no está disponible. Usa la instalación desde el código fuente por ahora.
 
 ## Configuración del Proyecto
 

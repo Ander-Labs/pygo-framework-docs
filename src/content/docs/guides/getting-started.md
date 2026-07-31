@@ -30,16 +30,21 @@ export PATH="$HOME/.local/bin:$PATH"
 ### Option 2: From source (development)
 
 ```bash
-git clone https://github.com/Ander-Labs/pygo-framework.git
-cd pygo-framework
-go build ./cmd/pygo
+git clone https://github.com/Ander-Labs/pygo.git
+cd pygo
+go build -o pygo ./cmd/pygo
+sudo mv pygo /usr/local/bin/
 ```
 
-### Option 3: From PyPI (Go runtime bundled)
+### Option 3: From GitHub Releases (when available)
 
 ```bash
-pip install pygo-framework
+# Download the latest release (Linux)
+curl -L https://github.com/Ander-Labs/pygo/releases/latest/download/pygo-linux-amd64 -o /usr/local/bin/pygo
+chmod +x /usr/local/bin/pygo
 ```
+
+> **Note:** PyPI package (`pip install pygo-framework`) is not yet available. Use source installation for now.
 
 ## Verify Installation
 
