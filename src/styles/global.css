@@ -9,6 +9,21 @@
 	Configure your Tailwind theme that will be used by Starlight.
 	https://starlight.astro.build/guides/css-and-tailwind/#styling-starlight-with-tailwind
 	*/
+
+	/* Generated accent color palettes. */
+--color-accent-200: #acd3bf;
+--color-accent-600: #007953;
+--color-accent-900: #003d27;
+--color-accent-950: #072b1d;
+/* Generated gray color palettes. */
+--color-gray-100: #f4f6fc;
+--color-gray-200: #e9eef9;
+--color-gray-300: #bcc2cf;
+--color-gray-400: #808ba4;
+--color-gray-500: #4d586f;
+--color-gray-700: #2e384d;
+--color-gray-800: #1d263a;
+--color-gray-900: #141821;
 }
 
 /*
