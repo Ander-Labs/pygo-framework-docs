@@ -39,7 +39,7 @@ Las siguientes características están congeladas (no iniciadas) hasta v1.0.0:
 ## Estructura del Proyecto
 
 ```
-pygo-framework/
+pygo/
 ├── cli/              # CLI: new, dev, gen, build, test
 ├── core/
 │   ├── transpiler/   # Parser, lexer, AST, generadores

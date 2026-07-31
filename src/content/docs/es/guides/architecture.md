@@ -112,7 +112,7 @@ Para producción, PyGo soporta:
 ## Estructura del Proyecto
 
 ```
-pygo-framework/
+pygo/
 ├── cli/              # Comandos CLI (new, dev, gen, build, test)
 ├── core/
 │   ├── transpiler/   # Parser, lexer, AST, generadores de código

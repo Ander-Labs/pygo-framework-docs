@@ -26,7 +26,7 @@ The framework is **v1.0.0 stable** with the following critical features complete
 ## Project Structure
 
 ```
-pygo-framework/
+pygo/
 ├── cli/              # CLI: new, dev, gen, build, test
 ├── core/
 │   ├── transpiler/   # Parser, lexer, AST, generators
