@@ -8,9 +8,6 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'PyGo Framework',
-			logo: {
-				src: 'favicon.svg',
-			},
 			social: [
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/Ander-Labs/pygo-framework' },
 				{ icon: 'x.com', label: 'Twitter', href: 'https://twitter.com/pygo_framework' },
