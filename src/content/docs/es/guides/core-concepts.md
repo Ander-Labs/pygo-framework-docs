@@ -11,31 +11,32 @@ Esta guía cubre los conceptos fundamentales de PyGo: el DSL `.pgo`, el pipeline
 
 PyGo usa un archivo `.pgo` como única fuente de verdad. El DSL es **isomórfico a Python** — lo que significa:
 
-- `gen_py`: Genera código Python **1:1** (sintaxis y semántica idénticas)
-- `gen_go`: Genera **mecánicamente** código Go (traducción determinista)
+- `gen_py.py`: Genera código Python **1:1** (sintaxis e semántica idénticas)
+- `gen_go.go`: Genera **mecánicamente** código Go (determinista desde AST)
 
 Ejemplo de archivo `.pgo`:
 
-```python
-from pygo import App, route, model, field
-from uuid import UUID
+```pgo
+enum Status:
+  active
+  inactive
+  pending
 
-app = App()
+model User:
+  id: UUID
+  email: Email
+  name: String
+  status: Status
+  tags: Array[String]
+  metadata: Map[String]String
+  created: DateTime
+  updated: DateTime?
 
-@model
-class User:
-    id: UUID
-    name: str
-    email: str
-    is_active: bool
+handler greet:
+  greet(name: String) -> String:
+    return f"Hello, {name}!"
 
-@route("/")
-def index():
-    users = User.all()
-    return users
-
-if __name__ == "__main__":
-    app.run(port=8080)
+route GET /hello/:name -> greet
 ```
 
 ## Pipeline de Generación de Código
@@ -43,11 +44,11 @@ if __name__ == "__main__":
 ```
 1. Escribir archivo .pgo
    ↓
-2. Visitor AST parsea a AST de Python
+2. Parser AST en Go construye AST desde .pgo
    ↓
-3. gen_py — salida Python 1:1
+3. gen_py.py — salida Python 1:1 (gen_py)
    ↓
-4. gen_go — salida Go mecánica
+4. gen_go.go — salida Go mecánica (gen_go, desde AST visitor)
    ↓
 5. Runtime Go sirve HTTP vía net/http
    ↓
@@ -57,17 +58,28 @@ if __name__ == "__main__":
 
 ### gen_py: Salida Python 1:1
 
-El archivo `.pgo` es código Python válido. `gen_py` produce **código Python idéntico** — sin transformaciones necesarias. Esto significa que tu IDE, linters y verificadores de tipos funcionan de inmediato.
+El archivo `.pgo` usa sintaxis similar a Python. `gen_py` produce **código Python idéntico** — sin transformaciones necesarias. Esto significa que tu IDE, linters y verificadores de tipos funcionan de inmediato.
 
 ### gen_go: Salida Go Mecánica
 
-El paso `gen_go` traduce mecánicamente el AST `.pgo` a código Go. Esta traducción **no es heurística** — sigue reglas deterministas:
+El paso `gen_go` traduce **mecánicamente** el AST `.pgo` a código Go usando el patrón visitor. Esta traducción **no es heurística** — sigue reglas deterministas:
 
-- Python `str` → Go `string`
-- Python `int` → Go `int`
-- Python `UUID` → Go `uuid.UUID`
-- Python `class` → Go `struct`
-- Python `def` → Go `func`
+| Tipo PyGo DSL | Tipo Python           | Tipo Go            |
+|---------------|-----------------------|--------------------|
+| `String`      | `str`                 | `string`           |
+| `Int`         | `int`                 | `int`              |
+| `Float`       | `float`               | `float64`          |
+| `Bool`        | `bool`                | `bool`             |
+| `UUID`        | `uuid.UUID`           | `string`           |
+| `Email`       | `str` (validado)      | `string`           |
+| `DateTime`    | `datetime`            | `time.Time`        |
+| `URL`         | `str`                 | `string`           |
+| `Phone`       | `str`                 | `string`           |
+| `Decimal`     | `Decimal`             | `string`           |
+| `Array[T]`    | `list[T]`             | `[]T`              |
+| `Map[K, V]`   | `dict[K, V]`          | `map[K]V`          |
+| `Optional[T]` | `T \| None`           | `*T`               |
+| `Enum`        | `enum.Enum`           | `type ... int/string` |
 
 ## MessagePack + UDS Inter-operabilidad
 
@@ -87,21 +99,47 @@ Beneficios:
 
 - **Rendimiento**: Protocolo binario, sin overhead JSON
 - **Seguridad**: Sockets Unix, sin exposición de red
-- **Simplicidad**: Interfaz estilo `database/sql` estándar para llamadas a Python
+- **Simplicidad**: Interfaz estándar de Go para llamadas a Python
 
 ## Sistema de Tipos
 
-PyGo extiende el sistema de tipos de Python con tipos validados en tiempo de compilación:
+PyGo extiende el sistema de tipos con tipos validados en tiempo de compilación:
 
 | Tipo PyGo       | Equivalente Python    | Equivalente Go         |
 |-----------------|----------------------|------------------------|
-| `UUID`          | `uuid.UUID`          | `uuid.UUID`            |
-| `Email`         | `str` (validado)     | `string` (validado)    |
+| `UUID`          | `uuid.UUID`          | `string`               |
+| `Email`         | `str` (validado)     | `string`               |
 | `DateTime`      | `datetime.datetime`  | `time.Time`            |
 | `Array[T]`      | `list[T]`            | `[]T`                  |
 | `Map[K, V]`     | `dict[K, V]`         | `map[K]V`              |
-| `Optional[T]`   | `T | None`           | `*T`                   |
-| `Enum`          | `enum.Enum`          | `type ... int`         |
+| `Optional[T]`   | `T \| None`          | `*T`                   |
+| `Enum`          | `enum.Enum`          | `type ... int/string`  |
+| `URL`           | `str`                | `string`               |
+| `Phone`         | `str`                | `string`               |
+| `Decimal`       | `Decimal`            | `string`               |
+
+## Tipos Opcionales (Optional)
+
+PyGo proporciona manejo explícito de nulidad a través del tipo `Optional[T]`.
+
+```pgo
+model User:
+  name: String
+  nickname: String?        # Optional (nullable)
+  age: Int?                # Optional (nullable, sin valor por defecto)
+  status: String = "active" # No nulable, tiene valor por defecto
+```
+
+- `String?` — Tipo opcional, puede ser NULL
+- `String = "default"` — No nulable, tiene valor por defecto
+
+## Reglas de Estructura de Archivos
+
+| Extensión | Responsabilidad |
+|-----------|------------------|
+| `.pgo`    | SOLO lógica de negocio (handlers, modelos, rutas) |
+| `.html`   | SOLO vistas (plantillas HTMX) |
+| `.toml`   | SOLO config (`pygo.toml`) |
 
 ## Próximos Pasos
 

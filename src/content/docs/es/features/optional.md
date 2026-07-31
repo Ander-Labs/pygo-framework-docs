@@ -1,40 +1,37 @@
 ---
-title: Optional
-description: Nulidad explícita sin ambigüedad de None en PyGo.
+title: Tipos Opcionales (Optional)
+description: Nulidad explícita con sintaxis String? en PyGo.
 ---
 
-# Optional
+# Tipos Opcionales (Optional)
 
-PyGo proporciona manejo explícito de nulidad a través del tipo `Optional[T]`. A diferencia de `None` en Python, que puede ser ambiguo (¿es un valor faltante o un valor intencionalmente sin establecer?), `Optional[T]` de PyGo hace la nulidad explícita, verificada en tiempo de compilación, y transpilada consistentemente tanto a Go como a Python.
+PyGo proporciona manejo explícito de nulidad a través de la sintaxis `Type?`. A diferencia de `None` en Python, que puede ser ambiguo (¿es un valor faltante o un valor intencionalmente sin establecer?), `Type?` de PyGo hace la nulidad explícita, verificada en tiempo de compilación, y transpilada consistentemente tanto a Go como a Python.
 
 ## Uso Básico
 
-```python
-from pygo import model, Optional
-
-@model
-class User:
-    name: str
-    nickname: Optional[str] = None  # Nulable de forma explícita, por defecto None
-    age: Optional[int]              # Nulable de forma explícita, sin valor por defecto
+```pgo
+model User:
+  name: String
+  nickname: String?          # Optional (nullable), defaults to None
+  age: Int?                  # Optional (nullable), no default
+  updated: DateTime?          # Optional DateTime
 ```
 
 ## Optional vs Default
 
-```python
-@model
-class User:
-    # Este campo DEBE proporcionarse (no se permite nulo)
-    name: str
+```pgo
+model User:
+  # Este campo DEBE proporcionarse (no se permite nulo)
+  name: String
 
-    # Este campo puede ser nulo, por defecto None
-    nickname: Optional[str] = None
+  # Este campo puede ser nulo, por defecto None
+  nickname: String?
 
-    # Este campo puede ser nulo, debe proporcionarse explícitamente
-    age: Optional[int]
+  # Este campo puede ser nulo, debe proporcionarse explícitamente
+  age: Int?
 
-    # Este campo tiene un valor por defecto pero NO es nulable
-    status: str = "active"
+  # Este campo tiene un valor por defecto pero NO es nulable
+  status: String = "active"
 ```
 
 ## Código Generado
@@ -42,37 +39,25 @@ class User:
 **Go:**
 ```go
 type User struct {
-    Name     string  `json:"name"`
-    Nickname *string `json:"nickname"`         // puntero para nulable
-    Age      *int    `json:"age"`              // puntero para nulable
-    Status   string  `json:"status"`           // no nulable
+    Name     string     // no nulable
+    Nickname *string    // puntero para nulable (Optional)
+    Age      *int       // puntero para nulable (Optional)
+    Status   string     // no nulable, tiene valor por defecto
+    Updated  *time.Time // puntero para DateTime nulable
 }
 ```
 
 **Python:**
 ```python
 from typing import Optional
+from datetime import datetime
 
 class User(BaseModel):
     name: str
     nickname: Optional[str] = None
     age: Optional[int]
     status: str = "active"
-```
-
-## Acceso Seguro de Nulos
-
-PyGo proporciona patrones de acceso seguro para nulos:
-
-```python
-user = User(name="Alice")
-
-# Seguro — no hay error incluso si nickname es None
-if user.nickname is not None:
-    print(user.nickname.upper())
-
-# Encadenamiento seguro (sin error en tiempo de ejecución)
-length = user.nickname?.length  # Devuelve None si nickname es None
+    updated: Optional[datetime] = None
 ```
 
 ## Representación en Base de Datos
@@ -81,60 +66,51 @@ length = user.nickname?.length  # Devuelve None si nickname es None
 CREATE TABLE user (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    nickname TEXT,           -- NULL permitido (Optional[str])
-    age INTEGER,             -- NULL permitido (Optional[int])
-    status TEXT NOT NULL     -- NULL no permitido (str, no Optional)
+    nickname TEXT,           -- NULL permitido (String?)
+    age INTEGER,             -- NULL permitido (Int?)
+    status TEXT NOT NULL     -- NULL no permitido (String = "active")
 );
 ```
 
 ## Optional con Tipos Complejos
 
-```python
-from pygo import model, Optional, Array
-
-@model
-class Profile:
-    tags: Optional[Array[str]] = None  # Arreglo opcional
-    metadata: Optional[dict] = None    # Mapa/dict opcional
+```pgo
+model Profile:
+  tags: Array[String]?      # Arreglo opcional
+  metadata: Map[String, String]?  # Mapa opcional
+  config: Config?            # Referencia de modelo opcional
 ```
 
 ## Validación
 
 Los campos Optional se validan en tiempo de compilación:
 
-```python
+```pgo
 user = User(name="Alice", age=30)
 
-# Válido — age es Optional[int], 30 es un int
+# Válido — age es Int?, 30 es un Int
 user.age = 31
 
-# Inválido — el transpiler rechaza esto (str no es int)
-# user.age = "thirty"  # Error de compilación
-
-# Asignar a None siempre es válido para Optional[T]
+# Válido — asignar a None siempre es válido para tipos Optional
 user.age = None
 ```
 
 ## Mejores Prácticas
 
-- Usa `Optional[T]` explícitamente cuando un campo pueda ser nulo
-- Usa `T` (sin Optional) cuando un campo siempre debe tener un valor
+- Usa `Type?` explícitamente cuando un campo pueda ser nulo
+- Usa `Type` (sin `?`) cuando un campo siempre debe tener un valor
 - Siempre proporciona valores por defecto sensatos para campos opcionales cuando sea posible
-- Prefiere `Optional[str] = None` en lugar de `str = None` para claridad
-- Prefiere `Optional` sobre tipos unión con `None` (ej. `T | None`)
+- Usa `String?` en lugar de `String = None` para claridad
+- Prefiere la sintaxis `?` sobre `Optional[T]` para nuevos proyectos
 
-## Migración desde Python
+## Migración desde Versiones Anteriores
 
-Si tienes código Python existente con `Union[T, None]` o `T | None`:
+```pgo
+# Estilo antiguo (todavía soportado, pero no recomendado)
+name: Optional[String]
 
-```python
-# Sintaxis antigua de Python (todavía funciona)
-nickname: str | None = None
-age: Union[int, None] = None
-
-# PyGo preferido (explícito y claro)
-nickname: Optional[str] = None
-age: Optional[int] = None
+# Nuevo estilo (recomendado)
+name: String?
 ```
 
-El transpiler maneja ambos, pero `Optional[T]` es el estilo recomendado para nuevos proyectos de PyGo.
+Ambos generan el mismo código — Go `*T` y Python `Optional[T]`.

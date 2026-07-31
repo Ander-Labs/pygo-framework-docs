@@ -9,50 +9,44 @@ PyGo provides first-class support for generic array types using the `Array[T]` s
 
 ## Basic Usage
 
-```python
-from pygo import model, Array
-
-@model
-class Team:
-    name: str
-    members: Array[str]  # Array of strings
-    scores: Array[int]   # Array of integers
+```pgo
+model Team:
+  name: String
+  members: Array[String]    # Array of strings
+  scores: Array[Int]        # Array of integers
 ```
 
 ## Nested Arrays
 
-```python
-@model
-class Matrix:
-    data: Array[Array[float]]  # 2D array of floats
+```pgo
+model Matrix:
+  data: Array[Array[Float]]  # 2D array of floats
 ```
 
 ## Arrays of Models
 
-```python
-@model
-class User:
-    name: str
-    tags: Array[str]
+```pgo
+model User:
+  name: String
+  tags: Array[String]
 
-@model
-class Project:
-    title: str
-    users: Array[User]  # Array of model instances
+model Project:
+  title: String
+  users: Array[User]  # Array of model instances
 ```
 
 ## Type Safety
 
 Arrays are validated at compile time:
 
-```python
+```pgo
 team = Team(name="Alpha", members=["Alice", "Bob"])
 
-# This is valid
-team.members.append("Charlie")
+# Valid — all elements are String
+team.members = ["Alice", "Bob", "Charlie"]
 
-# Arrays preserve type safety — you cannot append an int to Array[str]
-# The transpiler generates type-safe code in both Go and Python
+# Invalid — the transpiler rejects this (Int is not String)
+# team.members = ["Alice", 42]
 ```
 
 ## Generated Code
@@ -60,9 +54,9 @@ team.members.append("Charlie")
 **Go:**
 ```go
 type Team struct {
-    Name   string   `json:"name"`
-    Members []string `json:"members"`
-    Scores []int    `json:"scores"`
+    Name    string
+    Members []string
+    Scores  []int
 }
 ```
 
@@ -82,12 +76,12 @@ Arrays are stored in the database based on the backend:
 - **SQLite**: JSON-encoded array
 
 ```sql
--- PostgreSQL
+-- SQLite (JSON-encoded)
 CREATE TABLE team (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    members TEXT[],
-    scores INTEGER[]
+    members TEXT,    -- JSON: ["Alice", "Bob", "Charlie"]
+    scores TEXT      -- JSON: [10, 20, 30]
 );
 ```
 
@@ -107,16 +101,13 @@ team.members.append("David")
 team.members.extend(["Eve", "Frank"])
 ```
 
-### Filter
+### Filter (in handler)
 
-```python
-active_users = team.users.filter(active=True)
-```
-
-### Map
-
-```python
-names = team.users.map(lambda u: u.name)
+```pgo
+handler listActiveUsers:
+  list(team_id: UUID) -> Array[User]:
+    team = Team.find(team_id)
+    return team.members.filter(active=True)
 ```
 
 ### Length
@@ -127,20 +118,17 @@ count = len(team.members)
 
 ## Nullable Arrays
 
-Use `Optional[Array[T]]` for nullable arrays:
+Use `Array[T]?` for nullable arrays:
 
-```python
-from pygo import model, Array, Optional
-
-@model
-class Team:
-    name: str
-    members: Optional[Array[str]] = None  # Can be NULL
+```pgo
+model Team:
+  name: String
+  members: Array[String]? = None  # Can be NULL
 ```
 
 ## Best Practices
 
-- Use `Array[str]` for homogeneous string collections
+- Use `Array[String]` for homogeneous string collections
 - Use `Array[Model]` for embedded model references
 - Avoid arrays of arrays for better database compatibility
-- Use `Array[str]` with PostgreSQL for native array operations
+- Use `Array[String]?` for optional arrays (can be NULL)

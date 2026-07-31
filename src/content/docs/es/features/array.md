@@ -9,50 +9,44 @@ PyGo proporciona soporte de primera clase para tipos de arreglo genéricos usand
 
 ## Uso Básico
 
-```python
-from pygo import model, Array
-
-@model
-class Team:
-    name: str
-    members: Array[str]  # Arreglo de cadenas
-    scores: Array[int]   # Arreglo de enteros
+```pgo
+model Team:
+  name: String
+  members: Array[String]    # Arreglo de cadenas
+  scores: Array[Int]        # Arreglo de enteros
 ```
 
 ## Arreglos Anidados
 
-```python
-@model
-class Matrix:
-    data: Array[Array[float]]  # Matriz 2D de flotantes
+```pgo
+model Matrix:
+  data: Array[Array[Float]]  # Matriz 2D de flotantes
 ```
 
 ## Arreglos de Modelos
 
-```python
-@model
-class User:
-    name: str
-    tags: Array[str]
+```pgo
+model User:
+  name: String
+  tags: Array[String]
 
-@model
-class Project:
-    title: str
-    users: Array[User]  # Arreglo de instancias de modelo
+model Project:
+  title: String
+  users: Array[User]  # Arreglo de instancias de modelo
 ```
 
 ## Seguridad de Tipos
 
 Los arreglos se validan en tiempo de compilación:
 
-```python
+```pgo
 team = Team(name="Alpha", members=["Alice", "Bob"])
 
-# Válido
-team.members.append("Charlie")
+# Válido — todos los elementos son String
+team.members = ["Alice", "Bob", "Charlie"]
 
-# Los arreglos preservan seguridad de tipos — no puedes agregar un int a Array[str]
-# El transpiler genera código type-safe en Go y Python
+# Inválido — el transpiler rechaza esto (Int no es String)
+# team.members = ["Alice", 42]
 ```
 
 ## Código Generado
@@ -60,9 +54,9 @@ team.members.append("Charlie")
 **Go:**
 ```go
 type Team struct {
-    Name   string   `json:"name"`
-    Members []string `json:"members"`
-    Scores []int    `json:"scores"`
+    Name    string
+    Members []string
+    Scores  []int
 }
 ```
 
@@ -78,16 +72,15 @@ class Team(BaseModel):
 
 Los arreglos se almacenan en la base de datos según el motor:
 
-- **PostgreSQL**: Tipo nativo `ARRAY`
-- **SQLite**: Arreglo codificado en JSON
+- **SQLite**: Codificado en JSON como `TEXT`
 
 ```sql
--- PostgreSQL
+-- SQLite (codificado en JSON)
 CREATE TABLE team (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
-    members TEXT[],
-    scores INTEGER[]
+    members TEXT,    -- JSON: ["Alice", "Bob", "Charlie"]
+    scores TEXT      -- JSON: [10, 20, 30]
 );
 ```
 
@@ -107,16 +100,13 @@ team.members.append("David")
 team.members.extend(["Eve", "Frank"])
 ```
 
-### Filtrar (Filter)
+### Filtrar (en handler)
 
-```python
-active_users = team.users.filter(active=True)
-```
-
-### Mapear (Map)
-
-```python
-names = team.users.map(lambda u: u.name)
+```pgo
+handler listActiveUsers:
+  list(team_id: UUID) -> Array[User]:
+    team = Team.find(team_id)
+    return team.members.filter(active=True)
 ```
 
 ### Longitud (Length)
@@ -127,20 +117,17 @@ count = len(team.members)
 
 ## Arreglos Nulos
 
-Usa `Optional[Array[T]]` para arreglos nulos:
+Usa `Array[T]?` para arreglos nulos:
 
-```python
-from pygo import model, Array, Optional
-
-@model
-class Team:
-    name: str
-    members: Optional[Array[str]] = None  # Puede ser NULL
+```pgo
+model Team:
+  name: String
+  members: Array[String]? = None  # Puede ser NULL
 ```
 
 ## Mejores Prácticas
 
-- Usa `Array[str]` para colecciones de cadenas homogéneas
+- Usa `Array[String]` para colecciones de cadenas homogéneas
 - Usa `Array[Model]` para referencias embebidas a modelos
 - Evita arreglos de arreglos para mejor compatibilidad con la base de datos
-- Usa `Array[str]` con PostgreSQL para operaciones nativas de arreglos
+- Usa `Array[String]?` para arreglos opcionales (pueden ser NULL)

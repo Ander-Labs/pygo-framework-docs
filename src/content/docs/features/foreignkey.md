@@ -5,44 +5,59 @@ description: Automatic JOIN generation and relationship handling with ForeignKey
 
 # ForeignKey & JOINs
 
-PyGo provides automatic foreign key relationship handling with compile-time JOIN generation. Foreign keys are defined in the `.pgo` DSL using the `ForeignKey` type annotation, and the transpiler generates idiomatic Go and Python code with proper SQL JOIN support.
+PyGo provides automatic foreign key relationship handling with compile-time JOIN generation. Foreign keys are defined in the `.pgo` DSL and the transpiler generates idiomatic Go and Python code with proper SQL JOIN support.
 
 ## Defining Relationships
 
-### One-to-Many (OneToMany)
+### One-to-Many (ForeignKey)
 
-```python
-from pygo import model, ForeignKey
+```pgo
+model Author:
+  id: UUID
+  name: String
+  email: Email
 
-@model
-class Author:
-    name: str
-    email: str
-
-@model
-class Post:
-    title: str
-    content: str
-    author: ForeignKey[Author]  # Creates author_id column
+model Post:
+  title: String
+  content: String
+  author: ForeignKey[User]
+  author_id: UUID
 ```
 
-This generates:
+### Explicit Foreign Key Declaration
 
-**Go struct:**
-```go
-type Post struct {
-    Title   string
-    Content string
-    Author  Author `db:"author_id"`
-}
+```pgo
+foreignKey user_id -> User
 ```
 
-**Python:**
+This generates a `get_user()` method that fetches the related `User` record.
+
+## Generated Code
+
+### Python (gen_py.py)
 ```python
 class Post(BaseModel):
     title: str
     content: str
-    author: Author = ForeignKey(Author)
+    author_id: str
+    author: User  # ForeignKey field
+
+    def get_user(self) -> User:
+        return User.find(self.author_id)
+```
+
+### Go (gen_go.go)
+```go
+type Post struct {
+    Title    string
+    Content  string
+    AuthorID string
+    Author   User
+}
+
+func (p *Post) GetUser() *User {
+    return UserFind(p.AuthorID)
+}
 ```
 
 ## Querying with JOINs
@@ -50,91 +65,42 @@ class Post(BaseModel):
 PyGo automatically generates JOIN queries when you access related models:
 
 ```python
-# Get all posts with their authors (automatically JOINs)
-posts = Post.all(select_related=['author'])
-
-for post in posts:
-    print(f"{post.title} by {post.author.name}")
-```
-
-The transpiler generates the appropriate SQL:
-
-```sql
-SELECT
-    post.id,
-    post.title,
-    post.content,
-    author.id AS author__id,
-    author.name AS author__name,
-    author.email AS author__email
-FROM post
-INNER JOIN author ON post.author_id = author.id
-```
-
-## Filtering by Relationships
-
-```python
-# Find all posts by a specific author
-author = Author.get(name="Jane Doe")
-posts = Post.filter(author=author)
-
-# Find all authors who have unpublished posts
-authors = Author.filter(posts__published=False)
+# Get author for a post (single query, JOIN)
+post = Post.find(id)
+author = post.get_user()
 ```
 
 ## Foreign Key Options
 
 ### CASCADE Delete
 
-```python
-@model
-class Post:
-    title: str
-    author: ForeignKey[Author, on_delete='cascade']
+```pgo
+model Post:
+  title: String
+  user: ForeignKey[User]  # Default: protect
 ```
 
-### SET NULL
+### Multiple Foreign Keys
 
-```python
-@model
-class Post:
-    title: str
-    author: ForeignKey[Author, on_delete='set_null']
+```pgo
+model Comment:
+  content: String
+  author_id: UUID
+  post_id: UUID
+  author: ForeignKey[User]
+  post: ForeignKey[Post]
 ```
 
-### PROTECT
+## Many-to-Many Relationships
 
-```python
-@model
-class Post:
-    title: str
-    author: ForeignKey[Author, on_delete='protect']  # Default
-```
+```pgo
+model Tag:
+  name: String
 
-## Many-to-Many (ManyToMany)
-
-```python
-@model
-class Tag:
-    name: str
-
-@model
-class Article:
-    title: str
-    content: str
-    tags: ManyToMany[Tag]
-```
-
-PyGo automatically creates the join table:
-
-```sql
-CREATE TABLE article_tags (
-    article_id INTEGER NOT NULL,
-    tag_id INTEGER NOT NULL,
-    PRIMARY KEY (article_id, tag_id),
-    FOREIGN KEY (article_id) REFERENCES article(id) ON DELETE CASCADE,
-    FOREIGN KEY (tag_id) REFERENCES tag(id) ON DELETE CASCADE
-);
+model Article:
+  title: String
+  content: String
+  tags: Array[Tag]
 ```
 
 ## Reverse Relations
@@ -142,14 +108,31 @@ CREATE TABLE article_tags (
 Access reverse relationships automatically:
 
 ```python
-author = Author.get(id=1)
+author = Author.find(id)
+# Get all posts by this author
+posts = Post.filter(author_id=author.id)
+```
 
-# All posts by this author
-author.posts.all()
+## Database Schema
+
+```sql
+CREATE TABLE author (
+    id UUID PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL
+);
+
+CREATE TABLE post (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    author_id UUID NOT NULL,
+    FOREIGN KEY (author_id) REFERENCES author(id) ON DELETE CASCADE
+);
 ```
 
 ## Performance Considerations
 
-- Always use `select_related()` when you need related data to avoid N+1 queries
-- Use `prefetch_related()` for many-to-many and reverse foreign key relationships
-- PyGo generates optimized JOIN queries — no manual SQL required for common patterns
+- Use `filter()` with foreign key fields for indexed lookups
+- JOINs are generated automatically when using `get_<relation>()` methods
+- Consider denormalization for frequently accessed relationships

@@ -17,24 +17,25 @@ PyGo is a **monolithic full-stack framework** that combines the performance of G
                │ HTTP (net/http)
 ┌──────────────▼──────────────────────────────────────┐
 │               Go Runtime (net/http server)           │
-│  - Native HTTP server (no Gin, no Echo)              │
-│  - database/sql for SQL drivers                      │
-│  - MessagePack encoder/decoder                       │
-│  - Unix Domain Socket (UDS) client                   │
+│  - Native HTTP server (no Gin, Echo, or Fiber)       │
+│  - Generates gen_go.go from .pgo DSL                  │
+│  - MessagePack encoder/decoder                        │
+│  - Unix Domain Socket (UDS) client                    │
 └──────────────┬──────────────────────────────────────┘
                │ MessagePack over UDS
 ┌──────────────▼──────────────────────────────────────┐
-│              Python Runtime (interpreter)            │
-│  - Python stdlib only (no Django, no Flask)          │
-│  - gen_py: 1:1 Python code from .pgo DSL             │
-│  - gen_go: Mechanical Go code from .pgo DSL          │
+│              Python Runtime (interpreter)             │
+│  - Python stdlib only (no Django, Flask, SQLAlchemy) │
+│  - gen_py.py: 1:1 Python code from .pgo DSL          │
 │  - AST visitor for transpilation                     │
+│  - SQLite/PostgreSQL via stdlib sqlite3/psycopg      │
 └──────────────┬──────────────────────────────────────┘
-               │ Database queries (database/sql)
+               │ Database queries (sqlite3/psycopg)
 ┌──────────────▼──────────────────────────────────────┐
-│               Database (PostgreSQL/SQLite)           │
-│  - Standard SQL with automatic JOIN generation       │
+│               Database (SQLite / PostgreSQL)          │
+│  - SQL with automatic JOIN generation                 │
 │  - ForeignKey relationship handling                   │
+│  - Auto-migrations from .pgo model definitions       │
 └─────────────────────────────────────────────────────┘
 ```
 
@@ -42,27 +43,56 @@ PyGo is a **monolithic full-stack framework** that combines the performance of G
 
 ### 1. `.pgo` DSL
 
-The `.pgo` file is the single source of truth. It is isomorphic to Python — meaning the syntax maps 1:1 to Python code (`gen_py`) and is mechanically transpiled to Go (`gen_go`).
+The `.pgo` file is the single source of truth. It is **isomorphic to Python** — meaning:
+
+- `gen_py.py`: Generates 1:1 Python code (identical syntax and semantics)
+- `gen_go.go`: Mechanically generates Go code (deterministic from AST)
+
+Example `.pgo` file:
+
+```pgo
+enum Status:
+  active
+  inactive
+  pending
+
+model User:
+  id: UUID
+  email: Email
+  name: String
+  status: Status
+  tags: Array[String]
+  metadata: Map[String]String
+  created: DateTime
+
+handler greet:
+  greet(name: String) -> String:
+    return f"Hello, {name}!"
+
+route GET /hello/:name -> greet
+```
 
 ### 2. AST Visitor (Transpiler)
 
-The transpiler uses a Python AST visitor to:
+The transpiler uses a Go AST visitor to:
 
-1. Parse the `.pgo` file into a Python AST
-2. Generate 1:1 Python code (`gen_py`)
-3. Mechanically generate Go code (`gen_go`)
+1. Parse the `.pgo` file into an AST (Go-side parser)
+2. Generate `gen_py.py` — 1:1 Python code
+3. Generate `gen_go.go` — Mechanical Go code
+
+The AST visitor pattern ensures extensibility — new DSL features can be added without breaking existing generators.
 
 ### 3. Go Runtime
 
 - Serves HTTP requests via `net/http` (native, no external router)
-- Manages database connections via `database/sql` (native)
-- Communicates with Python via **MessagePack over UDS**
+- Generates Go code that registers routes and delegates to Python via UDS
+- Communicates with Python via **MessagePack over Unix Domain Sockets (UDS)**
 
 ### 4. Python Runtime
 
-- Executes the generated `gen_py` code
-- Handles business logic, validation, and type conversion
-- Uses **only Python stdlib** — no heavy frameworks
+- Executes the generated `gen_py.py` code
+- Handles business logic, ORM, and type validation
+- Uses **only Python stdlib** — no heavy frameworks (no Django, Flask, SQLAlchemy)
 
 ## Design Principles
 
@@ -76,11 +106,31 @@ The transpiler uses a Python AST visitor to:
 
 For production, PyGo supports:
 
-- **PyOxidizer**: Bundles the Python runtime into a single Go binary
+- **PyOxidizer**: Bundles the Python runtime into a single Go binary via `pygo build --embed-python`
 - **Single binary deploy**: One executable with embedded Python interpreter
+
+## Project Structure
+
+```
+pygo-framework/
+├── cli/              # CLI commands (new, dev, gen, build, test)
+├── core/
+│   ├── transpiler/   # Parser, lexer, AST, code generators
+│   │   ├── lexer/
+│   │   ├── parser/
+│   │   ├── ast/
+│   │   └── generators/    # gen_go.go, gen_py.go
+│   └── runtime/      # Python runtime modules (db, validators, jobs)
+├── cmd/pygo/         # Entry point
+├── examples/         # Example applications
+│   ├── hello-world/
+│   └── blog/
+├── templates/        # Project scaffolding templates
+└── install.sh        # Python dependency installer
+```
 
 ## Next Steps
 
 - [Core Concepts](/guides/core-concepts)
-- [Features Reference](/features/enum)
-- [Runtime API](/reference/runtime-api)
+- [Installation Guide](/guides/installation)
+- [Feature: Enum Types](/features/enum)

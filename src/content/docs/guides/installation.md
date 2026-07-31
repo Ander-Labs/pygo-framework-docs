@@ -10,9 +10,10 @@ description: Full installation guide for PyGo Framework on all platforms.
 | Component | Minimum Version |
 |-----------|----------------|
 | Go        | 1.22+          |
-| Python    | 3.11+          |
-| pnpm      | 9+             |
-| OS        | Linux, macOS, Windows |
+| Python    | 3.10+          |
+| OS        | Linux, macOS  |
+
+> **Note:** PyGo does NOT require pnpm, npm, or Node.js. It uses Go and Python natively.
 
 ## Install Go
 
@@ -29,16 +30,12 @@ sudo apt install golang-go
 brew install go
 ```
 
-### Windows
-
-Download from [go.dev/dl](https://go.dev/dl/).
-
 ## Install Python
 
 ### Linux (Ubuntu/Debian)
 
 ```bash
-sudo apt install python3 python3-pip
+sudo apt install python3 python3-venv python3-pip
 ```
 
 ### macOS
@@ -47,35 +44,40 @@ sudo apt install python3 python3-pip
 brew install python@3.11
 ```
 
-### Windows
-
-Download from [python.org](https://www.python.org/downloads/).
-
-## Install pnpm
-
-```bash
-# Using npm (if installed)
-npm install -g pnpm
-
-# Using corepack (recommended)
-corepack enable
-corepack prepare pnpm@latest --activate
-```
-
 ## Install PyGo
 
-### From PyPI
+### Option 1: Universal Installer (Recommended)
+
+```bash
+curl -fsSL https://pygo.dev/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+This installs from GitHub releases: `Ander-Labs/pygo`.
+
+### Option 2: From Source
+
+```bash
+git clone https://github.com/Ander-Labs/pygo-framework.git
+cd pygo-framework
+go build -o pygo ./cmd/pygo
+sudo mv pygo /usr/local/bin/
+```
+
+### Option 3: From PyPI
 
 ```bash
 pip install pygo-framework
 ```
 
-### From Source
+## Project Setup
+
+After installing PyGo globally, create a new project:
 
 ```bash
-git clone https://github.com/Ander-Labs/pygo-framework.git
-cd pygo-framework
-go install ./cmd/pygo@latest
+pygo new myapp
+cd myapp
+./install.sh  # Installs Python dependencies in venv
 ```
 
 ## Verify Installation
@@ -88,8 +90,8 @@ Expected output:
 
 ```
 PyGo Framework v1.0.0
-Go runtime: go1.22.x
-Python runtime: 3.11.x
+Go runtime: go1.22+
+Python runtime: 3.10+
 ```
 
 ## Next Steps

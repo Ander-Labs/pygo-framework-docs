@@ -37,7 +37,7 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
   Leverages Python's standard library. Zero heavy frameworks. Ultra-light and fast.
 </Card>
 <Card title="Isomorphic DSL" icon="sync">
-  Write `.pgo` files once. Generates 1:1 Python (`gen_py`) and mechanical Go code (`gen_go`).
+  Write `.pgo` files once. Generates 1:1 Python (`gen_py.py`) and mechanical Go code (`gen_go.go`).
 </Card>
 <Card title="Messagepack + UDS" icon="plug">
   Go and Python interoperate via MessagePack over Unix Domain Sockets (UDS).
@@ -50,19 +50,19 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 </Card>
 </CardGrid>
 
-## Features
+## Features (v1.0.0)
 
 - **Enum Types**: Native enum support with compile-time validation
 - **ForeignKey & JOINs**: Automatic JOIN generation and relationship handling
 - **Array[T] / Map[K]V**: Generic collection types with full type safety
-- **Optional**: Explicit nullability without `None` ambiguity
-- **Scalars**: UUID, Email, DateTime — validated at compile time
+- **Optional**: Explicit nullability with `String?` syntax
+- **Scalars**: UUID, Email, DateTime, URL, Phone, Decimal — validated at compile time
 - **Transpiler**: AST visitor that mechanically generates Go and Python code
 
 ## What's Included
 
 <Card title="PyGo Framework" icon="open-book">
-  Full-stack monolithic framework with Go backend (net/http + database/sql) and Python runtime, communicating via MessagePack.
+  Full-stack monolithic framework with Go backend (net/http + database/sql) and Python runtime, communicating via MessagePack over UDS.
 </Card>
 
 ## Next Steps

@@ -5,44 +5,59 @@ description: Generación automática de JOINs y manejo de relaciones con Foreign
 
 # ForeignKey & JOINs
 
-PyGo proporciona manejo automático de relaciones de clave foránea con generación de JOINs en tiempo de compilación. Las claves foráneas se definen en el DSL `.pgo` usando la anotación de tipo `ForeignKey`, y el transpiler genera código Python y Go idiomático con soporte SQL JOIN apropiado.
+PyGo proporciona manejo automático de relaciones de clave foránea con generación de JOINs en tiempo de compilación. Las claves foráneas se definen en el DSL `.pgo` y el transpiler genera código Python y Go idiomático con soporte SQL JOIN apropiado.
 
 ## Definir Relaciones
 
-### Uno-a-Muchos (OneToMany)
+### Uno-a-Muchos (ForeignKey)
 
-```python
-from pygo import model, ForeignKey
+```pgo
+model Author:
+  id: UUID
+  name: String
+  email: Email
 
-@model
-class Author:
-    name: str
-    email: str
-
-@model
-class Post:
-    title: str
-    content: str
-    author: ForeignKey[Author]  # Crea columna author_id
+model Post:
+  title: String
+  content: String
+  author: ForeignKey[User]
+  author_id: UUID
 ```
 
-Esto genera:
+### Declaración Explícita de Foreign Key
 
-**Struct de Go:**
-```go
-type Post struct {
-    Title   string
-    Content string
-    Author  Author `db:"author_id"`
-}
+```pgo
+foreignKey user_id -> User
 ```
 
-**Python:**
+Esto genera un método `get_user()` que obtiene el `User` relacionado.
+
+## Código Generado
+
+### Python (gen_py.py)
 ```python
 class Post(BaseModel):
     title: str
     content: str
-    author: Author = ForeignKey(Author)
+    author_id: str
+    author: User  # Campo ForeignKey
+
+    def get_user(self) -> User:
+        return User.find(self.author_id)
+```
+
+### Go (gen_go.go)
+```go
+type Post struct {
+    Title    string
+    Content  string
+    AuthorID string
+    Author   User
+}
+
+func (p *Post) GetUser() *User {
+    return UserFind(p.AuthorID)
+}
 ```
 
 ## Consultas con JOINs
@@ -50,91 +65,42 @@ class Post(BaseModel):
 PyGo genera automáticamente consultas JOIN cuando accedes a modelos relacionados:
 
 ```python
-# Obtener todos los posts con sus autores (hace JOIN automáticamente)
-posts = Post.all(select_related=['author'])
-
-for post in posts:
-    print(f"{post.title} por {post.author.name}")
-```
-
-El transpiler genera el SQL apropiado:
-
-```sql
-SELECT
-    post.id,
-    post.title,
-    post.content,
-    author.id AS author__id,
-    author.name AS author__name,
-    author.email AS author__email
-FROM post
-INNER JOIN author ON post.author_id = author.id
-```
-
-## Filtrar por Relaciones
-
-```python
-# Encontrar todos los posts de un autor específico
-author = Author.get(name="Jane Doe")
-posts = Post.filter(author=author)
-
-# Encontrar todos los autores que tienen posts no publicados
-authors = Author.filter(posts__published=False)
+# Obtener el autor de un post (consulta única, JOIN)
+post = Post.find(id)
+author = post.get_user()
 ```
 
 ## Opciones de Foreign Key
 
 ### Eliminación en Cadena (CASCADE)
 
-```python
-@model
-class Post:
-    title: str
-    author: ForeignKey[Author, on_delete='cascade']
+```pgo
+model Post:
+  title: String
+  user: ForeignKey[User]  # Por defecto: protect
 ```
 
-### Establecer Nulo (SET NULL)
+### Múltiples Foreign Keys
 
-```python
-@model
-class Post:
-    title: str
-    author: ForeignKey[Author, on_delete='set_null']
+```pgo
+model Comment:
+  content: String
+  author_id: UUID
+  post_id: UUID
+  author: ForeignKey[User]
+  post: ForeignKey[Post]
 ```
 
-### Proteger (PROTECT)
+## Relaciones Muchos-a-Muchos
 
-```python
-@model
-class Post:
-    title: str
-    author: ForeignKey[Author, on_delete='protect']  # Por defecto
-```
+```pgo
+model Tag:
+  name: String
 
-## Muchos-a-Muchos (ManyToMany)
-
-```python
-@model
-class Tag:
-    name: str
-
-@model
-class Article:
-    title: str
-    content: str
-    tags: ManyToMany[Tag]
-```
-
-PyGo crea automáticamente la tabla intermedia:
-
-```sql
-CREATE TABLE article_tags (
-    article_id INTEGER NOT NULL,
-    tag_id INTEGER NOT NULL,
-    PRIMARY KEY (article_id, tag_id),
-    FOREIGN KEY (article_id) REFERENCES article(id) ON DELETE CASCADE,
-    FOREIGN KEY (tag_id) REFERENCES tag(id) ON DELETE CASCADE
-);
+model Article:
+  title: String
+  content: String
+  tags: Array[Tag]
 ```
 
 ## Relaciones Inversas
@@ -142,14 +108,31 @@ CREATE TABLE article_tags (
 Accede a relaciones inversas automáticamente:
 
 ```python
-author = Author.get(id=1)
+author = Author.find(id)
+# Obtener todos los posts de este autor
+posts = Post.filter(author_id=author.id)
+```
 
-# Todos los posts de este autor
-author.posts.all()
+## Esquema de Base de Datos
+
+```sql
+CREATE TABLE author (
+    id UUID PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL
+);
+
+CREATE TABLE post (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    author_id UUID NOT NULL,
+    FOREIGN KEY (author_id) REFERENCES author(id) ON DELETE CASCADE
+);
 ```
 
 ## Consideraciones de Rendimiento
 
-- Usa siempre `select_related()` cuando necesites datos relacionados para evitar consultas N+1
-- Usa `prefetch_related()` para relaciones many-to-many y claves foráneas inversas
-- PyGo genera consultas JOIN optimizadas — no se necesita SQL manual para patrones comunes
+- Usa `filter()` con campos de clave foránea para búsquedas indexadas
+- Los JOINs se generan automáticamente al usar métodos `get_<relación>()`
+- Considera desnormalización para relaciones accedidas frecuentemente

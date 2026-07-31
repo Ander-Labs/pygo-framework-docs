@@ -9,16 +9,22 @@ This guide will help you set up PyGo and build your first application.
 
 ## Prerequisites
 
-- **Go 1.22+** — for the Go runtime and native `net/http` server
-- **Python 3.11+** — for the Python runtime and stdlib execution
-- **pnpm 9+** — for package management
+- **Go 1.22+** — for the Go runtime and transpiler
+- **Python 3.10+** — for the Python runtime
+- **Python `venv` module** — for virtual environments
+
+> **Note:** pnpm is NOT required for PyGo. PyGo uses Go and Python natively. The docs site uses pnpm, but the framework itself uses `go build` and Python stdlib only.
 
 ## Installation
 
-### Option 1: From PyPI (Go runtime + Python transpiler)
+### Option 1: Universal Installer Script (Recommended)
 
 ```bash
-pip install pygo-framework
+# Install from GitHub releases (Linux/macOS)
+curl -fsSL https://pygo.dev/install.sh | bash
+
+# Add to PATH
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
 ### Option 2: From source (development)
@@ -26,52 +32,103 @@ pip install pygo-framework
 ```bash
 git clone https://github.com/Ander-Labs/pygo-framework.git
 cd pygo-framework
-pnpm install
-go build -o pygo ./cmd/pygo
+go build ./cmd/pygo
+```
+
+### Option 3: From PyPI (Go runtime bundled)
+
+```bash
+pip install pygo-framework
+```
+
+## Verify Installation
+
+```bash
+pygo version
+```
+
+Expected output:
+
+```
+PyGo Framework v1.0.0
+Go runtime: go1.22+
+Python runtime: 3.10+
 ```
 
 ## Create Your First Project
 
 ```bash
-pygo init myapp
+pygo new myapp
 cd myapp
-pygo serve
+pygo dev
 ```
 
 This creates a new PyGo project with the following structure:
 
 ```
 myapp/
-├── app.pgo        # Your isomorphic DSL entry point
-├── models/        # Data models
-├── routes/        # HTTP routes
-└── views/         # HTMX templates
+├── app/
+│   ├── web/        # .pgo DSL files (models, handlers, routes)
+│   ├── templates/  # HTML templates (HTMX)
+│   ├── core/       # Python runtime modules
+│   └── pygo.toml   # Project configuration
+├── install.sh      # Python dependencies installer
+└── README.md
 ```
 
 ## Your First `.pgo` File
 
-Create `app.pgo`:
+The `.pgo` DSL is **isomorphic to Python** — same indentation, same syntax. PyGo transpiles `.pgo` files into:
 
-```python
-from pygo import App, route, render
+- **`gen_py.py`** — 1:1 Python code (identical syntax)
+- **`gen_go.go`** — Mechanical Go code (from AST visitor)
 
-app = App()
+Example `web/app.pgo`:
 
-@route("/")
-def index():
-    return render("index", title="My App")
+```pgo
+enum Status:
+  active
+  inactive
+  pending
 
-if __name__ == "__main__":
-    app.run()
+model User:
+  id: UUID
+  email: Email
+  name: String
+  status: Status
+  tags: Array[String]
+  metadata: Map[String]String
+  created: DateTime
+  updated: DateTime?
+
+handler greet:
+  greet(name: String) -> String:
+    return f"Hello, {name}!"
+
+route GET /hello/:name -> greet
 ```
 
-Then run:
+Then transpile and run:
 
 ```bash
-pygo dev app.pgo --port 8080
+# Transpile .pgo files into gen_py.py and gen_go.go
+pygo gen web/app.pgo
+
+# Start development server (transpile + supervisor + HTTP server)
+pygo dev
 ```
 
-Open [http://localhost:8080](http://localhost:8080) in your browser.
+Open [http://localhost:8080/hello/World](http://localhost:8080/hello/World) in your browser.
+
+## CLI Commands
+
+| Command | Description |
+|---------|-------------|
+| `pygo new <name>` | Create a new PyGo project |
+| `pygo dev` | Transpile and start dev server |
+| `pygo build --embed-python` | Build for production with embedded Python |
+| `pygo gen [file]` | Transpile .pgo files |
+| `pygo test` | Run tests |
 
 ## What's Next?
 

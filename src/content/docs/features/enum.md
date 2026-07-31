@@ -5,68 +5,92 @@ description: Type-safe enum support in PyGo with compile-time validation.
 
 # Enum Types
 
-PyGo provides native support for enumerated types (`Enum`) with compile-time validation. Enums are defined as Python `Enum` classes in the `.pgo` DSL and are mechanically transpiled to efficient Go `int`-based constants.
+PyGo provides native support for enumerated types (`enum`) with compile-time validation. Enums are defined in the `.pgo` DSL and are mechanically transpiled to idiomatic Go and Python code.
 
 ## Defining an Enum
 
-```python
-from enum import Enum
+### String-backed Enums (Default)
 
-class Status(str, Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    ARCHIVED = "archived"
+```pgo
+enum Status:
+  active
+  inactive
+  pending
 ```
 
-### Enum Rules
+### Numeric Enums
 
-1. Enums must inherit from `str` (for string-backed) or `int` (for integer-backed)
-2. All enum members must be uppercase snake_case constants
-3. Enums are validated at compile time — only defined values are accepted
-4. The transpiler generates idiomatic Go:
+```pgo
+enum Role:
+  admin=1
+  author=2
+  reader=3
+```
 
+## Generated Code
+
+### Go
 ```go
-type Status int
+type Status string
 
 const (
-    StatusActive    Status = 0
-    StatusInactive  Status = 1
-    StatusArchived  Status = 2
+    StatusActive   Status = "active"
+    StatusInactive Status = "inactive"
+    StatusPending  Status = "pending"
 )
+
+type Role int
+
+const (
+    RoleAdmin  Role = 1
+    RoleAuthor Role = 2
+    RoleReader Role = 3
+)
+```
+
+### Python
+```python
+import enum
+
+class Status(str, enum.Enum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    PENDING = "pending"
+
+class Role(int, enum.Enum):
+    ADMIN = 1
+    AUTHOR = 2
+    READER = 3
 ```
 
 ## Using Enums in Models
 
-```python
-from pygo import model
-from enum import Enum
+```pgo
+enum Status:
+  active
+  inactive
 
-class TaskPriority(str, Enum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-@model
-class Task:
-    title: str
-    priority: TaskPriority
-    completed: bool = False
+model User:
+  id: UUID
+  name: String
+  status: Status
+  role: Role
 ```
 
 ## Enum Validation
 
-Enums are validated at **compile time** by:
+Enums are validated at **compile time**:
 
-1. The Python AST visitor (`gen_py`) — generates validated Python code
-2. The Go transpiler (`gen_go`) — generates strongly-typed Go constants
+```pgo
+model Post:
+  title: String
+  status: Status
 
-```python
-# This compiles
-task = Task(title="Bug fix", priority=TaskPriority.HIGH)
+# Valid
+post = Post(title="Hello", status=Status.published)
 
-# This fails at compile time
-task = Task(title="Bug fix", priority="high")  # Error: "high" is not a TaskPriority
+# Invalid — compile-time error (not a valid Status value)
+# post = Post(title="Hello", status="published")
 ```
 
 ## Database Representation
@@ -74,28 +98,16 @@ task = Task(title="Bug fix", priority="high")  # Error: "high" is not a TaskPrio
 By default, PyGo stores enums as their **string value** in the database:
 
 ```sql
-CREATE TABLE task (
-    id INTEGER PRIMARY KEY,
-    title TEXT NOT NULL,
-    priority TEXT NOT NULL,  -- stores "low", "medium", "high", "critical"
-    completed BOOLEAN DEFAULT FALSE
+CREATE TABLE user (
+    id UUID PRIMARY KEY,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL,  -- stores "active", "inactive", "pending"
+    role INTEGER          -- stores 1, 2, 3 (for numeric enums)
 );
-```
-
-To store as an integer instead, use `EnumInt`:
-
-```python
-from pygo import EnumInt
-
-class TaskPriority(EnumInt):
-    LOW = 1
-    MEDIUM = 2
-    HIGH = 3
-    CRITICAL = 4
 ```
 
 ## Best Practices
 
 - Use string-backed enums for human-readable values
-- Use `EnumInt` for storage efficiency when values don't need to be human-readable
-- Never cast raw strings to enums — always use the enum class directly
+- Use numeric enums for storage efficiency when values don't need to be human-readable
+- Always use the enum constant, never raw strings

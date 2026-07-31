@@ -1,72 +1,96 @@
 ---
 title: Tipos Enum
-description: Soporte native de enums con validación en tiempo de compilación en PyGo.
+description: Soporte de enums con validación en tiempo de compilación en PyGo.
 ---
 
 # Tipos Enum
 
-PyGo proporciona soporte nativo para tipos enumerados (`Enum`) con validación en tiempo de compilación. Los enums se definen como clases `Enum` de Python en el DSL `.pgo` y se transpilan mecánicamente a constantes eficientes en Go.
+PyGo proporciona soporte nativo para tipos enumerados (`enum`) con validación en tiempo de compilación. Los enums se definen en el DSL `.pgo` y se transpilan mecánicamente a código Go y Python idiomático.
 
 ## Definir un Enum
 
-```python
-from enum import Enum
+### Enums respaldados por cadena (por defecto)
 
-class Status(str, Enum):
-    ACTIVE = "active"
-    INACTIVE = "inactive"
-    ARCHIVED = "archived"
+```pgo
+enum Status:
+  active
+  inactive
+  pending
 ```
 
-### Reglas de Enum
+### Enums numéricos
 
-1. Los enums deben heredar de `str` (para valores de cadena) o `int` (para valores enteros)
-2. Todos los miembros deben ser constantes en mayúsculas con snake_case
-3. Los enums se validan en tiempo de compilación — solo se aceptan valores definidos
-4. El transpiler genera código Go idiomático:
+```pgo
+enum Role:
+  admin=1
+  author=2
+  reader=3
+```
 
+## Código Generado
+
+### Go
 ```go
-type Status int
+type Status string
 
 const (
-    StatusActive    Status = 0
-    StatusInactive  Status = 1
-    StatusArchived  Status = 2
+    StatusActive   Status = "active"
+    StatusInactive Status = "inactive"
+    StatusPending  Status = "pending"
 )
+
+type Role int
+
+const (
+    RoleAdmin  Role = 1
+    RoleAuthor Role = 2
+    RoleReader Role = 3
+)
+```
+
+### Python
+```python
+import enum
+
+class Status(str, enum.Enum):
+    ACTIVE = "active"
+    INACTIVE = "inactive"
+    PENDING = "pending"
+
+class Role(int, enum.Enum):
+    ADMIN = 1
+    AUTHOR = 2
+    READER = 3
 ```
 
 ## Usar Enums en Modelos
 
-```python
-from pygo import model
-from enum import Enum
+```pgo
+enum Status:
+  active
+  inactive
 
-class TaskPriority(str, Enum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    CRITICAL = "critical"
-
-@model
-class Task:
-    title: str
-    priority: TaskPriority
-    completed: bool = False
+model User:
+  id: UUID
+  name: String
+  status: Status
+  role: Role
 ```
 
 ## Validación de Enums
 
-Los enums se validan en **tiempo de compilación** por:
+Los enums se validan en **tiempo de compilación**:
 
-1. El visitor AST de Python (`gen_py`) — genera código Python validado
-2. El transpiler de Go (`gen_go`) — genera constantes fuertemente tipadas en Go
+```pgo
+model Post:
+  title: String
+  status: Status
 
-```python
-# Esto compila
-task = Task(title="Bug fix", priority=TaskPriority.HIGH)
+# Válido
+post = Post(title="Hello", status=Status.published)
 
-# Esto falla en tiempo de compilación
-task = Task(title="Bug fix", priority="high")  # Error: "high" no es un TaskPriority
+# Inválido — error de compilación (no es un valor válido de Status)
+# post = Post(title="Hello", status="published")
 ```
 
 ## Representación en Base de Datos
@@ -74,28 +98,16 @@ task = Task(title="Bug fix", priority="high")  # Error: "high" no es un TaskPrio
 Por defecto, PyGo almacena los enums como su **valor de cadena** en la base de datos:
 
 ```sql
-CREATE TABLE task (
-    id INTEGER PRIMARY KEY,
-    title TEXT NOT NULL,
-    priority TEXT NOT NULL,  -- almacena "low", "medium", "high", "critical"
-    completed BOOLEAN DEFAULT FALSE
+CREATE TABLE user (
+    id UUID PRIMARY KEY,
+    name TEXT NOT NULL,
+    status TEXT NOT NULL,  -- almacena "active", "inactive", "pending"
+    role INTEGER          -- almacena 1, 2, 3 (para enums numéricos)
 );
-```
-
-Para almacenar como entero en su lugar, usa `EnumInt`:
-
-```python
-from pygo import EnumInt
-
-class TaskPriority(EnumInt):
-    LOW = 1
-    MEDIUM = 2
-    HIGH = 3
-    CRITICAL = 4
 ```
 
 ## Mejores Prácticas
 
 - Usa enums respaldados por cadena para valores legibles por humanos
-- Usa `EnumInt` para eficiencia de almacenamiento cuando los valores no necesiten ser legibles
-- Nunca conviertas cadenas directamente a enums — usa siempre la clase enum
+- Usa enums numéricos para eficiencia de almacenamiento
+- Siempre usa la constante del enum, nunca cadenas crudas

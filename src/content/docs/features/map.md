@@ -9,42 +9,36 @@ PyGo provides first-class support for generic map types using the `Map[K, V]` sy
 
 ## Basic Usage
 
-```python
-from pygo import model, Map
-
-@model
-class Config:
-    app_name: str
-    settings: Map[str, str]      # Map of string keys to string values
-    thresholds: Map[str, int]    # Map of string keys to int values
+```pgo
+model Config:
+  app_name: String
+  settings: Map[String, String]      # Map of string keys to string values
+  thresholds: Map[String, Int]      # Map of string keys to int values
 ```
 
 ## Model Values
 
-```python
-@model
-class User:
-    name: str
+```pgo
+model User:
+  name: String
 
-@model
-class Team:
-    name: str
-    members: Map[str, User]  # Map of user IDs to User objects
+model Team:
+  name: String
+  members: Map[String, User]  # Map of user IDs to User objects
 ```
 
 ## Nested Maps
 
-```python
-@model
-class MultiTenantConfig:
-    data: Map[str, Map[str, str]]  # 2D map of strings
+```pgo
+model MultiTenantConfig:
+  data: Map[String, Map[String, String]]  # 2D map of strings
 ```
 
 ## Type Safety
 
 Maps are validated at compile time:
 
-```python
+```pgo
 config = Config(
     app_name="MyApp",
     settings={"theme": "dark", "lang": "en"},
@@ -54,8 +48,8 @@ config = Config(
 # Valid — accessing a known key type
 theme = config.settings["theme"]
 
-# Invalid — key type mismatch (the transpiler rejects this at compile time)
-# config.settings[123]  # Error: 123 is not a str
+# Invalid — the transpiler rejects this at compile time
+# config.settings[123]  # Error: 123 is not String
 ```
 
 ## Generated Code
@@ -63,9 +57,9 @@ theme = config.settings["theme"]
 **Go:**
 ```go
 type Config struct {
-    AppName   string            `json:"app_name"`
-    Settings  map[string]string `json:"settings"`
-    Thresholds map[string]int    `json:"thresholds"`
+    AppName    string
+    Settings   map[string]string
+    Thresholds map[string]int
 }
 ```
 
@@ -83,15 +77,15 @@ class Config(BaseModel):
 
 Maps are stored in the database as follows:
 
+- **SQLite**: JSON-encoded as `TEXT`
 - **PostgreSQL**: `JSONB` column type
-- **SQLite**: `TEXT` (JSON-encoded)
 
 ```sql
 CREATE TABLE config (
     id INTEGER PRIMARY KEY,
     app_name TEXT NOT NULL,
-    settings JSONB,
-    thresholds JSONB
+    settings TEXT,     -- JSON: {"theme": "dark", "lang": "en"}
+    thresholds TEXT    -- JSON: {"max_retries": 3, "timeout": 30}
 );
 ```
 
@@ -127,27 +121,24 @@ if "theme" in config.settings:
 ### Keys / Values / Items
 
 ```python
-keys = config.settings.keys()      # ["app_name", "theme"]
-values = config.settings.values()  # ["MyApp", "dark"]
-items = config.settings.items()    # [("app_name", "MyApp"), ("theme", "dark")]
+keys = config.settings.keys()      # ["theme", "lang"]
+values = config.settings.values()  # ["light", "en"]
+items = config.settings.items()    # [("theme", "light"), ("lang", "en")]
 ```
 
 ## Nullable Maps
 
-Use `Optional[Map[K, V]]` for nullable maps:
+Use `Map[K, V]?` for nullable maps:
 
-```python
-from pygo import model, Map, Optional
-
-@model
-class Config:
-    app_name: str
-    settings: Optional[Map[str, str]] = None  # Can be NULL
+```pgo
+model Config:
+  app_name: String
+  settings: Map[String, String]? = None  # Can be NULL
 ```
 
 ## Best Practices
 
-- Use `Map[str, str]` for flexible key-value configuration
-- Use `Map[str, Model]` for lookup tables and indexed collections
-- Use `Map[str, Map[str, V]]` sparingly — consider flattening the structure
-- Always provide default empty maps to avoid `nil`/`null` issues
+- Use `Map[String, String]` for flexible key-value configuration
+- Use `Map[String, Model]` for lookup tables and indexed collections
+- Use `Map[String, Map[String, V]]` sparingly — consider flattening the structure
+- Always provide default empty maps to avoid `null` issues

@@ -1,15 +1,18 @@
 ---
 title: UUID, Email & DateTime
-description: Tipos escalares validados — UUID, Email, DateTime en PyGo con validación en tiempo de compilación.
+description: Tipos escalares validados — UUID, Email, DateTime, URL, Phone, Decimal en PyGo.
 ---
 
-# UUID, Email & DateTime
+# UUID, Email, DateTime y Otros Escalares
 
 PyGo proporciona tipos escalares validados integrados para casos de uso comunes:
 
 - **UUID**: Identificador Único Universal (v4 por defecto)
 - **Email**: Dirección de correo electrónico conforme a RFC 5322
 - **DateTime**: Fecha y hora ISO 8601 con conciencia de zona horaria
+- **URL**: URL validada
+- **Phone**: Número de teléfono validado
+- **Decimal**: Tipo decimal para cálculos precisos
 
 Todos los tipos escalares se validan en **tiempo de compilación** y generan código Go y Python idiomático.
 
@@ -17,38 +20,19 @@ Todos los tipos escalares se validan en **tiempo de compilación** y generan có
 
 ### Definición
 
-```python
-from pygo import model
-from uuid import UUID
-
-@model
-class User:
-    id: UUID  # UUID v4 auto-generado
-    name: str
-```
-
-### Versiones de UUID
-
-```python
-from pygo import model
-from uuid import UUID
-
-# Especificar versión de UUID (v4 es la predeterminada)
-@model
-class Device:
-    device_id: UUID(v=4)  # v1, v3, v4, v5 soportados
-    user: UUID(v=4)      # Clave foránea a User
+```pgo
+model User:
+  id: UUID          # UUID v4 auto-generado
+  name: String
 ```
 
 ### Código Generado
 
 **Go:**
 ```go
-import "github.com/google/uuid"
-
 type User struct {
-    ID   uuid.UUID `json:"id"`
-    Name string    `json:"name"`
+    ID   string  `json:"id"`
+    Name string  `json:"name"`
 }
 ```
 
@@ -74,21 +58,17 @@ CREATE TABLE user (
 
 ### Definición
 
-```python
-from pygo import model
-from email import Email
-
-@model
-class Contact:
-    email: Email
-    name: str
+```pgo
+model Contact:
+  email: Email
+  name: String
 ```
 
 ### Validación
 
 Los correos se validan en tiempo de compilación:
 
-```python
+```pgo
 # Válido
 contact = Contact(email="user@example.com", name="Alice")
 
@@ -103,15 +83,13 @@ Formato: `local-part@dominio` (conforme a RFC 5322)
 **Go:**
 ```go
 type Contact struct {
-    Email string `json:"email"` // validado en tiempo de ejecución
+    Email string `json:"email"`
     Name  string `json:"name"`
 }
 ```
 
 **Python:**
 ```python
-from email_validator import validate_email
-
 class Contact(BaseModel):
     email: str  # validado al asignar
     name: str
@@ -121,43 +99,34 @@ class Contact(BaseModel):
 
 ### Definición
 
-```python
-from pygo import model
-from datetime import DateTime
-
-@model
-class Event:
-    title: str
-    started_at: DateTime  # ISO 8601 con zona horaria
-    ended_at: DateTime
+```pgo
+model Event:
+  title: String
+  started_at: DateTime
+  ended_at: DateTime?
 ```
 
 ### Marcas de Tiempo Automáticas
 
-```python
-from pygo import model
-from datetime import DateTime
-
-@model
-class Article:
-    title: str
-    created_at: DateTime(auto_now_add=True)   # Establecido al crear
-    updated_at: DateTime(auto_now=True)       # Actualizado en cada guardado
+```pgo
+model Article:
+  title: String
+  created: DateTime = now()    # Establecido al crear
+  updated: DateTime?           # Optional, actualizado manualmente
 ```
 
 ### Manejo de Zonas Horarias
 
 Todos los campos `DateTime` almacenan fechas con zona horaria en UTC por defecto:
 
-```python
+```pgo
 event = Event(
     title="Launch",
-    started_at="2024-01-15T09:00:00+05:00",  # Con zona horaria
-    ended_at="2024-01-15T17:00:00+05:00"
+    started_at="2024-01-15T09:00:00+05:00"  # Con zona horaria
 )
 
 # Almacenado internamente como UTC
-# event.started_at → 2024-01-15 04:00:00+00:00
+# event.started_at → 2024-01-15 04:00:00 UTC
 ```
 
 ### Código Generado
@@ -167,9 +136,9 @@ event = Event(
 import "time"
 
 type Event struct {
-    Title    string    `json:"title"`
-    StartedAt time.Time `json:"started_at"`
-    EndedAt   time.Time `json:"ended_at"`
+    Title    string
+    StartedAt time.Time
+    EndedAt   *time.Time
 }
 ```
 
@@ -180,7 +149,7 @@ from datetime import datetime
 class Event(BaseModel):
     title: str
     started_at: datetime
-    ended_at: datetime
+    ended_at: Optional[datetime] = None
 ```
 
 ### Representación en Base de Datos
@@ -194,47 +163,95 @@ CREATE TABLE event (
 );
 ```
 
+## URL
+
+### Definición
+
+```pgo
+model Website:
+  url: URL
+  name: String
+```
+
+URL validada (ej. `https://example.com/path`).
+
+## Phone
+
+### Definición
+
+```pgo
+model Contact:
+  phone: Phone
+  name: String
+```
+
+Número de teléfono validado (ej. `+1-555-123-4567`).
+
+## Decimal
+
+### Definición
+
+```pgo
+model Product:
+  name: String
+  price: Decimal
+```
+
+Tipo decimal para cálculos financieros precisos.
+
+### Código Generado
+
+**Go:**
+```go
+type Product struct {
+    Name  string
+    Price string  // Decimal almacenado como string para precisión
+}
+```
+
+**Python:**
+```python
+from decimal import Decimal
+
+class Product(BaseModel):
+    name: str
+    price: Decimal
+```
+
 ## Combinado con Otros Tipos
 
 ### Escalares Opcionales
 
-```python
-from pygo import model, Optional
-from uuid import UUID
-from email import Email
-from datetime import DateTime
-
-@model
-class Profile:
-    user_id: UUID
-    secondary_email: Optional[Email] = None
-    last_login: Optional[DateTime] = None
+```pgo
+model Profile:
+  user_id: UUID
+  secondary_email: Email? = None
+  last_login: DateTime? = None
 ```
 
 ### Arreglo de Escalares
 
-```python
-from pygo import model, Array
-from uuid import UUID
-
-@model
-class Group:
-    name: str
-    member_ids: Array[UUID]  # Arreglo de UUIDs
+```pgo
+model Group:
+  name: String
+  member_ids: Array[UUID]
 ```
+
+## Resumen de Formatos
+
+| Tipo      | Tipo Python       | Tipo Go    | Tipo DB        |
+|-----------|-------------------|------------|----------------|
+| `UUID`    | `uuid.UUID`       | `string`   | `UUID`         |
+| `Email`   | `str` (validado)  | `string`   | `TEXT`         |
+| `DateTime`| `datetime`        | `time.Time`| `TIMESTAMP`    |
+| `URL`     | `str`             | `string`   | `TEXT`         |
+| `Phone`   | `str`             | `string`   | `TEXT`         |
+| `Decimal` | `Decimal`         | `string`   | `TEXT`         |
 
 ## Mejores Prácticas
 
 - Siempre usa `UUID` como claves primarias — nunca enteros autoincrementales
-- Usa `DateTime(auto_now_add=True)` y `DateTime(auto_now=True)` para auditorías
 - Valida correos en el nivel del modelo, no en la capa del controlador
 - Almacena todas las fechas en UTC — convierte a hora local solo para mostrar
-- Usa `Optional[DateTime]` para campos que puedan no tener valor aún (ej. `last_login`)
-
-## Resumen de Formatos
-
-| Tipo      | Tipo Python       | Tipo Go    | Tipo DB              |
-|-----------|-------------------|------------|----------------------|
-| `UUID`    | `uuid.UUID`       | `uuid.UUID`| `UUID`              |
-| `Email`   | `str` (validado)  | `string`   | `TEXT`              |
-| `DateTime`| `datetime`        | `time.Time`| `TIMESTAMP`         |
+- Usa `Decimal` para valores monetarios o numéricos precisos
+- Usa `Email?` para campos de correo opcionales
