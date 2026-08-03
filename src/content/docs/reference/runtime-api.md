@@ -1,222 +1,405 @@
 ---
 title: Runtime API
-description: PyGo runtime API reference.
+description: Native packages included in PyGo Framework core.
 ---
 
-# Runtime API
+# PyGo Runtime API — Native Packages
 
-The PyGo runtime provides the core types and functions available in `.pgo` files.
+PyGo Framework includes several **native packages** written in Go with Python-compatible APIs. These packages are bundled with the framework — no external dependencies required.
 
-## Core Imports
+## 📦 Package List
 
-```python
-from pygo import App, model, route, Optional, Array, Map
+| Package | Category | Description |
+|---------|----------|-------------|
+| [`core`](#core) | Core | AutoID, Enum, Array[T], Map[K]V, Optional, UUID, Email, DateTime |
+| [`http`](#http) | Core | Server, routing, middleware, templates |
+| [`storage`](#storage) | Infrastructure | File upload, local + S3 compatible storage |
+| [`cache`](#cache) | Infrastructure | Memory + Redis caching with TTL |
+| [`queue`](#queue) | Infrastructure | Background jobs, memory + Redis backend |
+| [`logger`](#logger) | Infrastructure | Structured JSON/text logging, 5 levels |
+| [`validator`](#validator) | Functionality | Input validation, struct rules |
+| [`mailer`](#mailer) | Functionality | SMTP email, templates, bulk send |
+| [`backup`](#backup) | Infrastructure | Database export, file archive, prune |
+| [`multitenancy`](#multitenancy) | Functionality | Tenant isolation, detection middleware |
+| [`auth`](#auth) | Functionality | Sessions, JWT, OAuth, RBAC |
+
+---
+
+## Core
+
+### `model`
+
+Base class for all data models.
+
+```pgo
+model User:
+  id: UUID
+  email: Email
+  name: String
+  created: DateTime
 ```
 
-## App
+### `AutoID`
 
-The main application class.
+Auto-incrementing integer field.
 
-### Methods
-
-#### `app.run(port, host)`
-
-Start the HTTP server.
-
-```python
-if __name__ == "__main__":
-    app.run(port=8080)
+```pgo
+model Post:
+  id: AutoID
+  title: String
 ```
 
-#### `app.on_error(handler)`
+### `Enum`
 
-Register a global error handler.
+Enumerated string type.
 
-```python
-@app.on_error
-def handle_error(error: Exception, scope: dict) -> dict:
-    return {"error": str(error), "status": 500}
+```pgo
+enum Status:
+  draft
+  published
+  archived
+
+model Article:
+  status: Status
 ```
 
-#### `app.middleware(handler)`
+### `Array[T]`
 
-Add a middleware to the request pipeline.
+Array of any type.
 
-```python
-@app.middleware
-async def auth_middleware(request, next):
-    token = request.headers.get("Authorization")
-    if not validate_token(token):
-        return {"error": "Unauthorized", "status": 401}
-    return await next(request)
+```pgo
+model User:
+  tags: Array[String]
+  roles: Array[Enum]
 ```
 
-## Route Decorator
+### `Map[K]V`
+
+Map type.
+
+```pgo
+model Config:
+  settings: Map[String]String
+```
+
+### `Optional[T]`
+
+Nullable/Optional type.
+
+```pgo
+model User:
+  name: String
+  phone: String?  # Optional
+```
+
+---
+
+## HTTP
+
+### `Server`
+
+HTTP server built on Go's `net/http`.
+
+```pgo
+server = http.Server(
+  host="0.0.0.0",
+  port=8080,
+)
+```
+
+### `route`
 
 Define HTTP routes.
 
-```python
-@route("/")
-def index():
-    return {"message": "Hello, World!"}
+```pgo
+handler hello:
+  hello(name: String) -> String:
+    return f"Hello, {name}!"
 
-@route("/users/{id}")
-def get_user(id: str):
-    user = User.get(id=id)
-    return user.to_dict()
+route GET /hello/:name -> hello
 ```
 
-### Route Parameters
+### `Middleware`
 
-```python
-@route("/users/{user_id:int}")
-def get_user(user_id: int):
-    return User.get(id=user_id)
+HTTP middleware.
 
-@route("/posts/{slug:str}")
-def get_post(slug: str):
-    return Post.get(slug=slug)
+```pgo
+from http import Middleware
+
+log_mw = Middleware(next => {
+  log.info("Request", {"path": request.path})
+  next()
+})
+
+server.use(log_mw)
 ```
 
-### HTTP Methods
+---
 
-```python
-@route("/users", methods=["GET"])
-def list_users():
-    return User.all()
+## Storage
 
-@route("/users", methods=["POST"])
-def create_user(data: dict):
-    return User.create(**data)
+### `LocalStore`
+
+Local filesystem storage.
+
+```pgo
+from storage import LocalStore
+
+store = LocalStore(
+  basePath="./uploads",
+  baseURL="/files",
+)
+
+# In handler
+result = store.save(file)
+return {"id": result["id"], "url": result["url"]}
 ```
 
-## Model Decorator
+### `S3Store`
 
-Define data models with automatic database mapping.
+S3-compatible storage (requires configuration).
 
-```python
-from pygo import model, field
-from uuid import UUID
-from datetime import DateTime
+```pgo
+from storage import S3Store
 
-@model
-class User:
-    id: UUID(auto=True)
-    name: str
-    email: str
-    created_at: DateTime(auto_now_add=True)
+store = S3Store(
+  bucket="my-bucket",
+  region="us-east-1",
+  access_key=os.environ["AWS_ACCESS_KEY"],
+  secret_key=os.environ["AWS_SECRET_KEY"],
+)
 ```
 
-### Field Types
+---
 
-#### Basic Types
+## Cache
 
-| Python Type | Go Type   | DB Type      |
-|------------|-----------|--------------|
-| `str`      | `string`  | `TEXT`       |
-| `int`      | `int`     | `INTEGER`    |
-| `float`    | `float64` | `REAL`       |
-| `bool`     | `bool`    | `BOOLEAN`    |
-| `UUID`     | `uuid.UUID` | `UUID`     |
-| `Email`    | `string`  | `TEXT`       |
-| `DateTime` | `time.Time` | `TIMESTAMP`|
+### `NewMemoryCache`
 
-#### Generic Types
+In-memory cache (auto-eviction by TTL).
 
-| PyGo Type       | Python Equivalent | Go Equivalent  |
-|-----------------|-------------------|----------------|
-| `Array[T]`      | `list[T]`         | `[]T`          |
-| `Map[K, V]`     | `dict[K, V]`      | `map[K]V`      |
-| `Optional[T]`   | `T \| None`       | `*T`           |
+```pgo
+from cache import NewMemoryCache
 
-### Model Methods
+cache = NewMemoryCache()
 
-#### `Model.get(**kwargs)`
-
-Retrieve a single record by matching field values.
-
-```python
-user = User.get(id="12345678-1234-5678-1234-567812345678")
+cache.set("key", "value", ttl=3600)  # 1 hour
+val = cache.get("key")
 ```
 
-#### `Model.all(select_related=None)`
+### `NewRedisCache`
 
-Retrieve all records.
+Redis-backed cache.
 
-```python
-users = User.all()
-users_with_posts = User.all(select_related=['posts'])
+```pgo
+from cache import NewRedisCache
+
+cache = NewRedisCache("redis://localhost:6379")
 ```
 
-#### `Model.filter(**kwargs)`
+---
 
-Filter records by field values.
+## Queue
 
-```python
-active_users = User.filter(is_active=True)
-admin_users = User.filter(role="admin", is_active=True)
+### `NewQueue`
+
+Job queue with auto-backend selection.
+
+```pgo
+from queue import NewQueue
+
+jobs = NewQueue()
+
+# Dispatch a job
+jobs.dispatch("send_email", {"to": "user@example.com", "subject": "Hello"})
 ```
 
-#### `Model.create(**kwargs)`
-
-Create a new record.
+### Job Handlers (Python)
 
 ```python
-user = User.create(name="Alice", email="alice@example.com")
+from queue import job_handler
+
+@job_handler("send_email")
+def send_email(payload):
+    # This runs in Python
+    from mailer import Send
+    Send(to=[payload["to"]], subject=payload["subject"], html=payload["html"])
 ```
 
-#### `Model.update(**kwargs)`
+---
 
-Update records matching filter criteria.
+## Logger
 
-```python
-User.filter(role="user").update(is_premium=True)
+### `Default`
+
+Default logger instance.
+
+```pgo
+from logger import Default
+
+log = Default(
+  format="json",
+  level="info",
+  service="myapp",
+)
+
+log.info("User logged in", {"user_id": user.id})
+log.error("Database error", {"error": str(e)})
+log.debug("Debug info", {"data": variable})
 ```
 
-#### `Model.delete(**kwargs)`
+### Levels
 
-Delete records matching filter criteria.
+| Level | Usage |
+|-------|-------|
+| `debug` | Detailed debug information |
+| `info` | Key business events |
+| `warn` | Expected errors (404, rate limit) |
+| `error` | Unexpected errors |
+| `fatal` | Critical errors (stops app) |
 
-```python
-User.filter(is_active=False).delete()
+---
+
+## Validator
+
+### `ValidateStruct`
+
+Validate struct fields.
+
+```pgo
+from validator import ValidateStruct
+
+errors = ValidateStruct(model_instance)
+if errors:
+  log.error("Validation failed", {"errors": errors})
 ```
 
-#### `Model.count()`
+### `AddRule`
 
-Count matching records.
+Register custom validation rules.
 
-```python
-count = User.filter(is_active=True).count()
+```pgo
+from validator import AddRule
+
+AddRule("strong_password", lambda p: len(p) >= 8)
 ```
 
-## Response Helpers
+---
 
-### `render(template, **context)`
+## Mailer
 
-Render an HTML template.
+### `Send`
 
-```python
-@route("/")
-def index():
-    return render("index", title="Home", users=User.all())
+Send a single email.
+
+```pgo
+from mailer import Send
+
+Send(
+  to=["user@example.com"],
+  subject="Welcome!",
+  html="<h1>Welcome</h1>",
+  text="Welcome!",
+)
 ```
 
-### `json(data)`
+### `SendBulk`
 
-Return a JSON response.
+Send multiple emails.
 
-```python
-@route("/api/users")
-def api_users():
-    return json([u.to_dict() for u in User.all()])
+```pgo
+from mailer import SendBulk
+
+SendBulk(messages=[...])
 ```
 
-### `redirect(url, status=302)`
+### `WithTemplate`
 
-Return a redirect response.
+Load HTML email template.
 
-```python
-@route("/old-page")
-def old_page():
-    return redirect("/new-page", status=301)
+```pgo
+from mailer import WithTemplate
+
+tmpl = WithTemplate("emails/welcome.html")
+html = tmpl.render({"name": user.name})
+```
+
+---
+
+## Backup
+
+### `Manager`
+
+Backup manager for database and files.
+
+```pgo
+from backup import Manager
+
+backup = Manager()
+backup.BackupDatabase("daily-backup")
+backup.BackupFiles("./uploads", "uploads-backup")
+backup.Prune(max_backups=7)
+```
+
+---
+
+## Multi-Tenancy
+
+### `Store`
+
+Tenant registry and provider.
+
+```pgo
+from multitenancy import Store
+
+tenants = Store()
+tenants.Register({"id": "acme", "name": "Acme Corp", "plan": "pro"})
+```
+
+### `Middleware`
+
+Tenant detection middleware.
+
+```pgo
+from multitenancy import Middleware
+
+server.use(Middleware(tenants))
+```
+
+---
+
+## Auth
+
+### `Manager`
+
+Authentication manager.
+
+```pgo
+from auth import Manager
+
+auth = Manager(jwt_secret="secret", jwt_duration=24*time.hour)
+```
+
+### `generate_token`
+
+Create JWT token.
+
+```pgo
+token = auth.generate_token({"uid": user.id, "role": user.role})
+```
+
+### `require_auth`
+
+Middleware requiring authentication.
+
+```pgo
+route GET /dashboard -> auth.require_auth -> dashboard
+```
+
+### `require_role`
+
+Middleware requiring specific role.
+
+```pgo
+route GET /admin -> auth.require_role("admin") -> admin_panel
 ```
