@@ -10,7 +10,7 @@ export default defineConfig({
 		starlight({
 			title: 'PyGo',
 			social: [
-				{ icon: 'github', label: 'GitHub', href: 'https://github.com/Ander-Labs/pygo' },
+				{ icon: 'github', label: 'GitHub', href: 'https://github.com/PyGo-Labs/pygo-framework' },
 				{ icon: 'x.com', label: 'Twitter', href: 'https://twitter.com/pygo_framework' },
 				{ icon: 'discord', label: 'Discord', href: 'https://discord.gg/pygo' },
 			],
@@ -37,30 +37,18 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'Features',
-					items: [
-						{ label: 'Enum Types', slug: 'features/enum' },
-						{ label: 'ForeignKey & JOINs', slug: 'features/foreignkey' },
-						{ label: 'Array[T]', slug: 'features/array' },
-						{ label: 'Map[K]V', slug: 'features/map' },
-						{ label: 'Optional', slug: 'features/optional' },
-						{ label: 'UUID, Email, DateTime', slug: 'features/scalars' },
-					],
-				},
-				{
 					label: 'API Reference',
 					items: [
 						{ label: 'CLI Reference', slug: 'reference/cli' },
 						{ label: 'Configuration', slug: 'reference/configuration' },
 						{ label: 'Runtime API', slug: 'reference/runtime-api' },
-						{ label: 'Transpiler API', slug: 'reference/transpiler-api' },
 					],
 				},
 				{
 					label: 'Resources',
 					items: [
-						{ label: 'GitHub Repository', link: 'https://github.com/Ander-Labs/pygo' },
-						{ label: 'Report an Issue', link: 'https://github.com/Ander-Labs/pygo/issues' },
+						{ label: 'GitHub Repository', link: 'https://github.com/PyGo-Labs/pygo-framework' },
+						{ label: 'Report an Issue', link: 'https://github.com/PyGo-Labs/pygo-framework/issues' },
 					],
 				},
 			],

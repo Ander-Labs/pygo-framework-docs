@@ -1,163 +1,67 @@
 ---
-title: Tutorial 2 — Multi-Tenant App with Auth
-description: Build a SaaS application with PyGo multitenancy, JWT sessions, and RBAC.
+title: Tutorial 2 — Multi-Tenancy with Auth
+description: Build tenant isolation in PyGo using a Python domain module and Go middleware.
 ---
 
-# Tutorial 2: App Multitenancy con Auth
+# Tutorial 2 — Multi-Tenancy with Auth
 
-This tutorial builds a **multi-tenant SaaS app** using three PyGo native packages working together: `multitenancy`, `auth`, and `cache`.
+This tutorial builds a minimal multi-tenant app: each request is resolved to a
+tenant, and data access is scoped accordingly. PyGo's split lets the **Go web
+layer** do tenant detection and the **Python domain layer** enforce isolation.
 
-## 🎯 What You'll Build
+## What you'll build
 
-A SaaS user management app where:
-- Each tenant (company) has isolated data
-- Users log in via email + password
-- JWT tokens expire after 24 hours
-- Roles: `user`, `admin`, `superadmin`
+- Tenant detection from a subdomain or header (Go middleware).
+- A Python module that resolves the tenant and scopes queries.
+- A protected route that rejects unknown tenants.
 
-## 📁 Project Structure
+## 1. Python tenant registry
 
-```
-myapp/
-├── app/
-│   ├── web/
-│   │   └── saas.pgo       ← Models, handlers, routes
-│   └── templates/
-│       └── dashboard.html  ← Protected dashboard
-└── pygo.toml
-```
+```python
+# app/modules/tenancy/app/tenancy.py
+TENANTS = {
+    "acme": {"name": "Acme Corp", "plan": "pro"},
+    "globex": {"name": "Globex", "plan": "free"},
+}
 
-## 📝 Step 1: Define Models & Initialize Services
-
-Create `app/web/saas.pgo`:
-
-```pgo
-# Import native packages
-from multitenancy import Store as TenantStore
-from auth import Manager as AuthManager
-from cache import NewMemoryCache
-
-# Initialize services (runs on startup)
-tenants = TenantStore()
-auth = AuthManager(jwt_secret="CHANGE_ME_IN_PRODUCTION")
-cache = NewMemoryCache()
-
-# Register a tenant
-tenants.register(id="acme", name="Acme Corp", plan="pro")
-
-model User:
-  id: UUID
-  email: Email
-  name: String
-  role: String = "user"
-  tenant_id: UUID
-  created: DateTime
-
-model Company:
-  id: UUID
-  name: String
-  plan: Enum(free, pro, enterprise)
-  created: DateTime
-
-# Detect tenant from subdomain or header
-handler dashboard:
-  dashboard(user_id: UUID) -> Dict:
-    user = User.find(user_id)
-    tenant = tenants.from_request(request)
-    return {
-      "user": user,
-      "tenant": tenant,
-    }
-
-# Auth routes
-handler login:
-  login(email: Email, password: String) -> String:
-    user = User.where(email=email).first()
-    token = auth.generate_token(user)
-    auth.create_session(response, user)
-    return redirect("/dashboard")
-
-handler logout:
-  logout() -> String:
-    auth.destroy_session(request, response)
-    return redirect("/")
-
-# Protected route (middleware checks session)
-route GET /dashboard -> auth.require_auth -> dashboard
-route POST /login -> login
-route POST /logout -> auth.require_auth -> logout
+def resolve_tenant(slug: str) -> dict | None:
+    return TENANTS.get(slug)
 ```
 
-## 📝 Step 2: Create Protected Template
+## 2. Go middleware
 
-Create `app/templates/dashboard.html`:
-
-```html
-<!-- auth.require_auth middleware injects the user -->
-<div x-data="{ user: {{ user | json }} }">
-  <h1>Welcome, <span x-text="user.name"></span>!</h1>
-  <p>Tenant: <span x-text="tenant.name"></span></p>
-  <p>Plan: <span x-text="tenant.plan"></span></p>
-
-  <form @submit.prevent="fetch('/logout', { method: 'POST' })">
-    <button>Logout</button>
-  </form>
-</div>
+```go
+func TenantMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        slug := r.Header.Get("X-Tenant")
+        t := pygo.Call("tenancy.resolve_tenant", slug)
+        if t == nil {
+            http.Error(w, "unknown tenant", 403)
+            return
+        }
+        ctx := context.WithValue(r.Context(), "tenant", t)
+        next.ServeHTTP(w, r.WithContext(ctx))
+    })
+}
 ```
 
-## 📝 Step 3: Run and Test
+## 3. Protected handler
 
-```bash
-# Start the app
-pygo dev
-
-# Login as a user
-curl -X POST http://localhost:8080/login \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  -d "email=user@example.com&password=secret"
-
-# Access protected route (needs session cookie)
-curl -b cookies.txt http://localhost:8080/dashboard
+```go
+func Dashboard(w http.ResponseWriter, r *http.Request) {
+    tenant := r.Context().Value("tenant").(map[string]any)
+    fmt.Fprintf(w, "Welcome to %s (%s plan)", tenant["name"], tenant["plan"])
+}
 ```
 
-## 🔧 Multi-Tenancy Strategies
+## How isolation works
 
-PyGo supports multiple multi-tenancy strategies — all built into the `multitenancy` package:
+Tenant resolution happens once at the edge (Go). The resolved tenant travels in the
+request context and is passed to Python on every `pygo.Call`, so the domain layer
+never has to re-detect it. Scope all data access by `tenant["slug"]`.
 
-| Strategy | Isolation Level | When to Use |
-|----------|----------------|-------------|
-| **tenant_id** (default) | Shared DB, row-level | Small to medium SaaS |
-| **schema** | Shared DB, separate schemas | Medium SaaS, isolation needed |
-| **database** | Separate DB per tenant | Enterprise, strict isolation |
+## Notes
 
-```pgo
-# Choose strategy in pygo.toml
-[multitenancy]
-strategy = "schema"  # or "database" or "tenant_id"
-```
-
-## 🛡️ RBAC with Auth
-
-The `auth` package provides built-in role checks:
-
-```pgo
-# Only admins can access
-route GET /admin -> auth.require_role("admin") -> admin_panel
-
-# Superadmins bypass all checks
-route GET /superadmin -> auth.require_role("superadmin") -> super_panel
-```
-
-## 🌐 Multi-Tenant Routing
-
-Tenant detection happens automatically:
-
-1. **Subdomain**: `acme.myapp.pygo` → tenant `acme`
-2. **Header**: `X-Tenant-ID: acme` → tenant `acme`  
-3. **Path**: `/acme/dashboard` → tenant `acme`
-
-## 🚀 Next Steps
-
-- [Tutorial 3: Background Jobs with Queue](/tutorial-3-queue)
-- [Auth API Reference](/reference/runtime-api#auth)
-- [pygo-tenancy-enterprise](https://pygo.dev/plugins/tenancy-enterprise) — for multi-database & white-label tenants
+- For production, load tenants from the database, not a dict.
+- Put the JWT/session check before tenant resolution so you resolve the tenant
+  from the authenticated user, not a spoofable header.

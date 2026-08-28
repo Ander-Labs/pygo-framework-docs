@@ -1,52 +1,43 @@
 ---
 title: Getting Started with PyGo
-description: Install PyGo and build your first full-stack application in under 5 minutes.
+description: Install PyGo and build your first dual-language application in under 5 minutes.
 ---
 
 # Getting Started
 
-This guide will help you set up PyGo and build your first application.
+This guide helps you install PyGo and create your first project.
 
 ## Prerequisites
 
-- **Go 1.22+** — for the Go runtime and transpiler
-- **Python 3.10+** — for the Python runtime
-- **Python `venv` module** — for virtual environments
+- **Go 1.26.6+** — for the native HTTP/web layer and the CLI.
+- **Python 3.11+** — for the domain/business-logic layer.
+- A Unix-like shell (Linux, macOS) or Windows. The CLI ships prebuilt binaries for `linux`/`darwin` (amd64, arm64) and `windows` (amd64).
 
-> **Note:** pnpm is NOT required for PyGo. PyGo uses Go and Python natively. The docs site uses pnpm, but the framework itself uses `go build` and Python stdlib only.
+> PyGo does not require Node.js, npm, or pnpm. Those are only used to build *this documentation site*. The framework itself is Go + Python.
 
-## Installation
+## Install the CLI
 
-### Option 1: Universal Installer Script (Recommended)
+The recommended way is the universal installer script, which downloads the raw binary for your platform, verifies its SHA-256 checksum against `checksums.txt`, and installs it to `~/.local/bin`:
 
 ```bash
-# Install from GitHub releases (Linux/macOS)
-curl -fsSL https://pygo.dev/install.sh | bash
-
-# Add to PATH
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-### Option 2: From source (development)
+You can pin a version or change the install directory with environment variables:
 
 ```bash
-git clone https://github.com/Ander-Labs/pygo.git
-cd pygo
-go build -o pygo ./cmd/pygo
-sudo mv pygo /usr/local/bin/
+PYGO_VERSION=2.2.4 PYGO_INSTALL_DIR="$HOME/.local/bin" \
+  curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 ```
 
-### Option 3: From GitHub Releases (when available)
+Alternatively, self-update an already installed CLI with:
 
 ```bash
-# Download the latest release (Linux)
-curl -L https://github.com/Ander-Labs/pygo/releases/latest/download/pygo-linux-amd64 -o /usr/local/bin/pygo
-chmod +x /usr/local/bin/pygo
+pygo upgrade
 ```
 
-> **Note:** PyPI package (`pip install pygo-framework`) is not yet available. Use source installation for now.
-
-## Verify Installation
+## Verify the installation
 
 ```bash
 pygo version
@@ -54,13 +45,11 @@ pygo version
 
 Expected output:
 
-```
-PyGo Framework v1.0.0
-Go runtime: go1.22+
-Python runtime: 3.10+
+```text
+pygo version 2.2.4
 ```
 
-## Create Your First Project
+## Create your first project
 
 ```bash
 pygo new myapp
@@ -68,75 +57,41 @@ cd myapp
 pygo dev
 ```
 
-This creates a new PyGo project with the following structure:
+`pygo dev` starts a Go supervisor that boots the Python runtime over a local Unix Domain Socket and serves your app at http://127.0.0.1:8080.
 
-```
+## Project layout
+
+A freshly scaffolded project mirrors the real `pygo.toml` paths:
+
+```text
 myapp/
+├── pygo.toml                     # Project configuration
 ├── app/
-│   ├── web/        # .pgo DSL files (models, handlers, routes)
-│   ├── templates/  # HTML templates (HTMX)
-│   ├── core/       # Python runtime modules
-│   └── pygo.toml   # Project configuration
-├── install.sh      # Python dependencies installer
-└── README.md
+│   ├── modules/                  # One folder per module
+│   │   ├── core/                 # Built-in core module
+│   │   │   ├── web/entry.go      # Go HTTP entrypoint (framework.entrypoint_web)
+│   │   │   └── app/main.py       # Python domain entrypoint (framework.entrypoint_python)
+│   │   ├── auth/                 # Internal module (Go + Python)
+│   │   ├── i18n/                 # Internal module (Go + Python)
+│   │   ├── admin/                # Internal module (Go + Python)
+│   │   ├── notifications/        # Internal module (Go + Python)
+│   │   └── ui/                   # Internal module (Go + Python)
+│   └── ...                       # python_path = "app"
+├── storage/
+│   └── .pygo.sock                # UDS socket (server.socket)
+└── tasks/                        # Runnable tasks (pygo run <task>)
 ```
 
-## Your First `.pgo` File
+The two entrypoints are declared in `pygo.toml`:
 
-The `.pgo` DSL is **isomorphic to Python** — same indentation, same syntax. PyGo transpiles `.pgo` files into:
+- `framework.entrypoint_web` → `app/modules/core/web/entry.go` (the Go web layer)
+- `framework.entrypoint_python` → `app/modules/core/app/main.py` (the Python domain layer)
+- `python_path` → `app` (importable Python package root)
 
-- **`gen_py.py`** — 1:1 Python code (identical syntax)
-- **`gen_go.go`** — Mechanical Go code (from AST visitor)
+Internal modules (`core`, `auth`, `i18n`, `admin`, `notifications`, `ui`) ship with the framework; extra modules are added to `modules.installed` via `pygo module install`.
 
-Example `web/app.pgo`:
+## What's next?
 
-```pgo
-enum Status:
-  active
-  inactive
-  pending
-
-model User:
-  id: UUID
-  email: Email
-  name: String
-  status: Status
-  tags: Array[String]
-  metadata: Map[String]String
-  created: DateTime
-  updated: DateTime?
-
-handler greet:
-  greet(name: String) -> String:
-    return f"Hello, {name}!"
-
-route GET /hello/:name -> greet
-```
-
-Then transpile and run:
-
-```bash
-# Transpile .pgo files into gen_py.py and gen_go.go
-pygo gen web/app.pgo
-
-# Start development server (transpile + supervisor + HTTP server)
-pygo dev
-```
-
-Open [http://localhost:8080/hello/World](http://localhost:8080/hello/World) in your browser.
-
-## CLI Commands
-
-| Command | Description |
-|---------|-------------|
-| `pygo new <name>` | Create a new PyGo project |
-| `pygo dev` | Transpile and start dev server |
-| `pygo build --embed-python` | Build for production with embedded Python |
-| `pygo gen [file]` | Transpile .pgo files |
-| `pygo test` | Run tests |
-
-## What's Next?
-
-- [Architecture Guide](/guides/architecture) — understand how PyGo works
-- [Core Concepts](/guides/core-concepts) — learn the .pgo DSL
-- [Features Reference](/features/enum) — explore typed DSL features
+- **[Architecture](/guides/architecture/)** — how Go and Python communicate.
+- **[Core Concepts](/guides/core-concepts/)** — modules and the interop model.
+- **[Configuration](/reference/configuration/)** — the full `pygo.toml` reference.

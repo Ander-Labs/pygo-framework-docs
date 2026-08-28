@@ -1,98 +1,57 @@
 ---
-title: PyGo — Framework Full-Stack Ultraligero Go + Python
-description: PyGo es un framework monolítico Go+Python+HTMX con un DSL isomórfico 1:1, dependencias ultraligeras e inter-operabilidad Messagepack+UDS. Construido para velocidad, simplicidad y experiencia de desarrollo.
+title: PyGo Framework
+description: PyGo — un framework web ultraligero de doble lenguaje. Go se encarga de la capa web, Python de la capa de dominio, comunicándose a través de un UDS local con MessagePack.
 template: splash
 hero:
-  title: |
-    Construye aplicaciones full-stack con
-    <span
-      class="font-black text-transparent
-        bg-clip-text bg-gradient-to-b
-        from-accent-500 to-accent-700
-        dark:from-accent-300 dark:to-accent-400"
-    >
-      PyGo
-    </span>
-  tagline: "El framework ultraligero Go+Python+HTMX para monolitos que escalan."
+  tagline: Go se encarga de la web. Python se encarga del dominio. Un solo proceso, cero ceremonia.
   actions:
     - text: Comenzar
-      link: /es/guides/getting-started/
+      link: /guides/getting-started/
       icon: right-arrow
+      variant: primary
     - text: Ver en GitHub
-      link: https://github.com/Ander-Labs/pygo
+      link: https://github.com/PyGo-Labs/pygo-framework
       icon: external
-      variant: minimal
 ---
+
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## ¿Por qué PyGo?
 
-<CardGrid stagger>
-<Card title="Redes Nativas de Go" icon="globe">
-  Usa los componentes nativos de Go `net/http` y `database/sql` — sin frameworks pesados como Gin o SQLAlchemy.
-</Card>
-<Card title="Python stdlib" icon="code">
-  Aprovecha la biblioteca estándar de Python. Sin frameworks pesados. Ultra ligero y rápido.
-</Card>
-<Card title="DSL Isomórfica" icon="sync">
-  Escribe archivos `.pgo` una sola vez. Genera código Python 1:1 (`gen_py`) y código Go mecánico (`gen_go`).
-</Card>
-<Card title="Messagepack + UDS" icon="plug">
-  Go y Python interoperan vía MessagePack sobre Sockets de Dominio Unix (UDS).
-</Card>
-<Card title="HTMX First" icon="html">
-  UI impulsada por el servidor con HTMX. Sin bloat de frameworks JavaScript.
-</Card>
-<Card title="Enfoque en DX" icon="lightning-bolt">
-  Simple, rápido, seguro — diseñado para la felicidad del desarrollador y configuración mínima.
-</Card>
+PyGo es un framework web **monolítico pero modular** donde cada tecnología hace lo que mejor sabe hacer:
+
+- **Go** sirve HTTP, renderiza HTML y maneja la capa web — rápido, diminuto, un único binario estático.
+- **Python** implementa tu lógica de dominio, reglas de negocio y modelos de datos — expresivo, con baterías incluidas.
+- Se comunican entre sí a través de un **Unix Domain Socket (UDS) local** usando **MessagePack** — sin red, sin costo de serialización, sub-milisegundo.
+
+<CardGrid>
+	<Card title="Un solo proceso" icon="rocket">
+		Sin microservicios, sin orquestación de contenedores. `pygo dev` ejecuta el supervisor de Go + el runtime de Python juntos.
+	</Card>
+	<Card title="Doble lenguaje nativo" icon="seti:python">
+		Escribe rutas en Go, lógica de negocio en Python. Llama a Python desde Go con `pygo.call(...)` y obtén resultados tipados de vuelta.
+	</Card>
+	<Card title="Utraligero" icon="seti:go">
+		Sin gin, sin SQLAlchemy, sin runtimes pesados. `net/http` nativo + stdlib de Python. Un solo binario se despliega en cualquier lugar.
+	</Card>
+	<Card title="CLI autoupdatable" icon="puzzle">
+		`pygo upgrade` obtiene la última versión desde GitHub y verifica su checksum antes de instalarla.
+	</Card>
 </CardGrid>
 
-## Características
+## De un vistazo
 
-- **Enum Types**: Soporte nativo de enums con validación en tiempo de compilación
-- **ForeignKey & JOINs**: Generación automática de JOINs y manejo de relaciones
-- **Array[T] / Map[K]V**: Tipos de colección genéricos con seguridad de tipos completa
-- **Optional**: Nulidad explícita sin ambigüedad de `None`
-- **Scalars**: UUID, Email, DateTime — validados en tiempo de compilación
-- **Transpiler**: Visitor AST que genera mecánicamente código Go y Python
+```bash
+# Instalar la CLI (Linux / macOS / Windows)
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 
-## Qué Incluye (v1.0.0)
+# Generar, desarrollar, desplegar
+pygo new myapp
+cd myapp
+pygo dev
+pygo build --embed-python   # un solo binario con Python integrado
+```
 
-| Componente | Estado |
-|------------|--------|
-| Enum Types | ✅ Completo |
-| ForeignKey & JOINs | ✅ Completo |
-| Array[T] / Map[K]V | ✅ Completo |
-| Optional (`Type?`) | ✅ Completo |
-| UUID, Email, DateTime | ✅ Completo |
-| AST Visitor Transpiler | ✅ Completo |
-| Code Generation (gen_py.py + gen_go.go) | ✅ Completo |
-| MessagePack + UDS Interoperability | ✅ Completo |
-| Hot Reload | ✅ Completo |
-| Multi-tenancy | ✅ Completo |
-| Background Jobs | ✅ Completo |
-
-## Congelado Hasta v1.0.0
-
-Los siguientes están congelados (no iniciados):
-
-- PyGo Cloud, Mobile, Desktop, Marketplace, MCP, Extensiones IDE
-- WebSockets nativo, File Upload, Asset Pipeline, i18n avanzado
-
-## Próximos Pasos
-
-<CardGrid stagger>
-<Card title="Comenzar" icon="rocket">
-  Aprende a instalar PyGo y construir tu primera aplicación en minutos.
-</Card>
-<Card title="Guía de Arquitectura" icon="globe">
-  Entiende cómo funciona el monolito Go+Python+HTMX de PyGo bajo el capó.
-</Card>
-<Card title="Referencia de Características" icon="document">
-  Explora el DSL tipado, el transpiler y el pipeline de generación de código de PyGo.
-</Card>
-<Card title="Referencia API" icon="setting">
-  Documentación completa de CLI, runtime y transpiler API.
-</Card>
-</CardGrid>
+:::tip[Versión actual]
+La última versión estable es **v2.2.4** — Go 1.26.6, distribución de binario crudo con checksums SHA-256.
+:::

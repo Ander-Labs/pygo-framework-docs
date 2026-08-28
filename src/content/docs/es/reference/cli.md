@@ -1,96 +1,162 @@
 ---
-title: Referencia CLI
-description: Referencia completa de los comandos de la CLI de PyGo.
+title: Referencia de la CLI
+description: Referencia de la interfaz de línea de comandos del PyGo Framework (v2.2.4).
 ---
 
-# Referencia CLI
+# Referencia de la CLI de PyGo
 
-La CLI de PyGo (`pygo`) proporciona comandos para gestión de proyectos, generación de código y ejecución del servidor.
+La CLI `pygo` gestiona tu proyecto de principio a fin: scaffolding, servidor de desarrollo,
+build, tests, migraciones, docs y autoupdate.
+
+```bash
+pygo [command] [arguments]
+```
+
+## Comportamiento global
+
+- Ejecuta `pygo` sin argumentos para imprimir el banner y la lista de comandos.
+- La CLI lee `pygo.toml` del directorio actual al ejecutar comandos de proyecto
+  (`dev`, `build`, `test`, `migrate`, `seed`, `fmt`, `lint`, `docs`, `info`, `doctor`).
 
 ## Comandos
 
-### `pygo new`
+### `pygo new <project-name>`
 
-Crear un nuevo proyecto de PyGo.
+Genera un nuevo proyecto PyGo (capa web Go + capa de dominio Python).
 
 ```bash
-pygo new <nombre-proyecto>
-```
-
-Crea un nuevo proyecto con la estructura estándar de PyGo:
-
-```
-myapp/
-├── app/
-│   ├── web/        # Archivos DSL .pgo (modelos, handlers, rutas)
-│   ├── templates/  # Plantillas HTML (HTMX)
-│   ├── core/       # Módulos runtime Python
-│   └── pygo.toml   # Configuración del proyecto
-├── install.sh      # Instalador de dependencias Python
-└── README.md
+pygo new myapp
+cd myapp
+pygo dev
 ```
 
 ### `pygo dev`
 
-Iniciar el servidor de desarrollo con recarga en caliente.
+Inicia el servidor de desarrollo con recarga en caliente. Un supervisor de Go arranca el
+runtime de Python sobre un Unix Domain Socket (UDS) local y sirve HTTP.
 
 ```bash
 pygo dev
 ```
 
-Transpila archivos `.pgo` e inicia el supervisor + servidor HTTP.
-
-### `pygo gen`
-
-Transpilar archivos `.pgo` en `gen_py.py` y `gen_go.go`.
-
-```bash
-pygo gen web/app.pgo
-```
-
-O transpilar todos los archivos `.pgo` del proyecto:
-
-```bash
-pygo gen
-```
+| Flag | Descripción | Por defecto |
+|------|-------------|---------|
+| `--port` / `-p` | Puerto del servidor | `8080` |
+| `--host` | Dirección de enlace | `127.0.0.1` |
 
 ### `pygo build`
 
-Construir el proyecto para producción.
+Construye para producción.
 
 ```bash
+# Binario único con el runtime de Python integrado
 pygo build --embed-python
+
+# Solo binario Go (Python corre junto vía UDS)
+pygo build
 ```
 
-**Banderas:**
-- `--embed-python` — Empaquetar con PyOxidizer para despliegue binario único
+| Flag | Descripción |
+|------|-------------|
+| `--embed-python` | Integra el intérprete/runtime de Python en un solo binario |
+| `--output` / `-o` | Ruta de salida para el binario |
 
-### `pygo test`
+### `pygo test [module]`
 
-Ejecutar tests.
+Ejecuta tests para todo el proyecto o un módulo concreto.
 
 ```bash
-pygo test -v
+pygo test
+pygo test core
 ```
 
-## Configuración
+### `pygo run <task>`
 
-PyGo lee `pygo.toml` desde la raíz del proyecto:
+Ejecuta una tarea del directorio `tasks/`.
 
-```toml
-# pygo.toml
-dsl_version = "0.0.1"
-name = "myapp"
-
-[server]
-host = "127.0.0.1"
-port = 8080
-
-[python]
-interpreter = "python3"
-module = "app.py"
+```bash
+pygo run seed_users
 ```
 
-## Repositorio
+### `pygo migrate up | down | status`
 
-GitHub: https://github.com/Ander-Labs/pygo
+Ejecuta las migraciones pendientes, revierte la última migración o muestra el estado de migración.
+
+```bash
+pygo migrate up
+pygo migrate status
+```
+
+### `pygo seed`
+
+Ejecuta los seeders de la base de datos.
+
+### `pygo fmt`
+
+Formatea el código Go y Python del proyecto.
+
+### `pygo lint`
+
+Valida la estructura y el código del proyecto (puntos de entrada, estructura de módulos, `pygo.toml`).
+
+### `pygo docs`
+
+Genera la documentación del proyecto.
+
+### `pygo version`
+
+Imprime la versión de la CLI (p. ej. `pygo v2.2.4-native`).
+
+### `pygo upgrade`
+
+Actualiza la CLI a la última versión de GitHub.
+
+- Resuelve el último tag vía la API de GitHub.
+- Descarga el binario crudo `pygo-v{version}-{os}-{arch}` (+ `.exe` en Windows).
+- Lo verifica contra `checksums.txt` (SHA-256) cuando se publica.
+- Lo instala en su sitio (sobrescribe el ejecutable actual).
+
+```bash
+pygo upgrade            # última
+pygo upgrade v2.2.4     # versión concreta
+```
+
+:::tip
+Si estás dentro de un checkout git del framework, `pygo upgrade` prefiere un
+`git pull origin main` + reconstrucción local en lugar de la descarga del binario.
+:::
+
+### `pygo module install | list | search | remove | update`
+
+Gestiona módulos desde el registro.
+
+```bash
+pygo module install pygo-i18n
+pygo module list
+pygo module search auth
+pygo module update pygo-i18n
+pygo module remove pygo-i18n
+```
+
+### `pygo info`
+
+Muestra información del proyecto (nombre, versión, módulos, puntos de entrada).
+
+### `pygo doctor`
+
+Diagnostica la salud del proyecto (disponibilidad de Go/Python, socket, configuración, cableado de módulos).
+
+## Instalación de la propia CLI
+
+La CLI se distribuye como binario crudo por SO/arquitectura. La instalación más rápida:
+
+```bash
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
+```
+
+Variables de entorno:
+
+| Variable | Descripción | Por defecto |
+|----------|-------------|---------|
+| `PYGO_VERSION` | Versión a instalar (p. ej. `v2.2.4`, `latest`) | `latest` |
+| `PYGO_INSTALL_DIR` | Directorio de instalación | `~/.local/bin` |

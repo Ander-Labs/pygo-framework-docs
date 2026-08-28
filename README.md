@@ -1,6 +1,8 @@
 # PyGo Framework Docs
 
-Documentation for the [PyGo Framework](https://github.com/Ander-Labs/pygo-framework) — an ultralight Go+Python+HTMX full-stack framework.
+Documentation for the [PyGo Framework](https://github.com/PyGo-Labs/pygo-framework) — an ultralight dual-language web framework (Go HTTP layer + Python domain layer over a local UDS with MessagePack).
+
+Live site: https://pygo-docs.vercel.app
 
 ## Stack
 
@@ -38,35 +40,21 @@ pnpm preview
 
 ```
 src/content/docs/
-├── index.mdx          # English homepage (splash)
-├── guides/
-│   ├── welcome.md
-│   ├── getting-started.md
-│   ├── installation.md
-│   ├── architecture.md
-│   └── core-concepts.md
-├── features/
-│   ├── enum.md
-│   ├── foreignkey.md
-│   ├── array.md
-│   ├── map.md
-│   ├── optional.md
-│   └── scalars.md
-└── reference/
-    ├── cli.md
-    ├── configuration.md
-    ├── runtime-api.md
-    └── transpiler-api.md
+├── index.mdx            # English homepage (splash)
+├── guides/              # welcome, getting-started, installation, architecture, core-concepts
+│   ├── tutorial-*.md    # task-focused tutorials (storage, multitenancy, queue, logger, validator, mailer)
+│   └── pygo-mcp.md      # Model Context Protocol server
+├── features/            # enum, array, map, optional, foreignkey, scalars
+└── reference/           # cli, configuration, runtime-api
 ```
 
 Spanish translations live under `src/content/docs/es/`.
 
-## PyGo Color Palette
+## Notes
 
-- **Blue**: `#2563EB` (primary)
-- **Green**: `#10B981` (accent)
-- **Yellow**: `#F59E0B` (warning)
-- **Dark**: `#0F172A` (background)
+- This site documents PyGo **v2.2.4**. The framework has no DSL and no transpiler;
+  Go owns the web layer and Python owns the domain layer.
+- The GitHub repository is `PyGo-Labs/pygo-framework` (not `Ander-Labs/pygo`).
 
 ## License
 

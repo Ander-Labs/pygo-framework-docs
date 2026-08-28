@@ -1,136 +1,94 @@
 ---
 title: Arquitectura de PyGo
-description: Entiende cómo funciona el monolito Go+Python+HTMX de PyGo bajo el capó.
+description: Entiende cómo la capa web de Go y la capa de dominio de Python se comunican a través de un UDS local con MessagePack.
 ---
 
 # Arquitectura
 
-PyGo es un **framework full-stack monolítico** que combina el rendimiento de Go con la flexibilidad de Python, todo detrás de un DSL isomórfico unificado.
+PyGo es un framework web **monolítico pero modular**. Un proceso, dos lenguajes, un socket.
 
-## Vista General de la Arquitectura
+## La división
 
-```
-┌─────────────────────────────────────────────────────┐
-│                    Navegador Cliente                 │
-│  (UI impulsada por HTMX, sin framework JS cliente)   │
-└──────────────┬──────────────────────────────────────┘
-               │ HTTP (net/http)
-┌──────────────▼──────────────────────────────────────┐
-│               Runtime Go (servidor net/http)          │
-│  - Servidor HTTP nativo (sin Gin, Echo, Fiber)       │
-│  - Genera gen_go.go desde DSL .pgo                   │
-│  - Codificador/decodificador MessagePack             │
-│  - Cliente de Socket de Dominio Unix (UDS)           │
-└──────────────┬──────────────────────────────────────┘
-               │ MessagePack sobre UDS
-┌──────────────▼──────────────────────────────────────┐
-│              Runtime Python (intérprete)              │
-│  - Python stdlib únicamente (sin Django, Flask)      │
-│  - gen_py.py: código Python 1:1 desde DSL .pgo       │
-│  - AST visitor para transpilación                    │
-│  - SQLite/PostgreSQL vía stdlib sqlite3/psycopg      │
-└──────────────┬──────────────────────────────────────┘
-               │ Consultas DB (sqlite3/psycopg)
-┌──────────────▼──────────────────────────────────────┐
-│               Base de Datos (SQLite / PostgreSQL)     │
-│  - SQL con generación automática de JOINs            │
-│  - Manejo de relaciones ForeignKey                   │
-│  - Migraciones automáticas desde .pgo                │
-└─────────────────────────────────────────────────────┘
-```
+| Preocupación       | Lenguaje | Qué hace                                                   |
+|--------------------|----------|------------------------------------------------------------|
+| Capa web / HTTP    | Go       | Sirve HTTP con el paquete nativo `net/http` (sin gin).     |
+| Dominio / lógica   | Python   | Implementa la lógica de negocio con la biblioteca estándar de Python (sin SQLAlchemy). |
+| Interoperabilidad  | ambos    | Se comunican a través de un Unix Domain Socket local usando MessagePack. |
 
-## Componentes Clave
+La idea clave: **Go y Python nunca se hablan por la red.** Comparten un Unix Domain Socket (UDS) en la misma máquina y serializan las llamadas con MessagePack — binario, rápido, sub-milisegundo.
 
-### 1. DSL `.pgo`
+## Diagrama de secuencia
 
-El archivo `.pgo` es la única fuente de verdad. Es **isomórfico a Python** — lo que significa:
-
-- `gen_py.py`: Genera código Python **1:1** (sintaxis e semántica idénticas)
-- `gen_go.go`: Genera **mecánicamente** código Go (determinista desde AST)
-
-Ejemplo de archivo `.pgo`:
-
-```pgo
-enum Status:
-  active
-  inactive
-  pending
-
-model User:
-  id: UUID
-  email: Email
-  name: String
-  status: Status
-  tags: Array[String]
-  metadata: Map[String]String
-  created: DateTime
-
-handler greet:
-  greet(name: String) -> String:
-    return f"Hello, {name}!"
-
-route GET /hello/:name -> greet
+```text
+ Navegador / cliente
+        │  HTTP (net/http, Go nativo)
+        ▼
+┌──────────────────────────────┐
+│  Capa web Go (entry.go)      │
+│  - rutas, middleware, HTML   │
+│  - llama a la lógica de dominio │
+└──────────┬───────────────────┘
+           │  Petición MessagePack
+           │  sobre UDS local (storage/.pygo.sock)
+           ▼
+┌──────────────────────────────┐
+│  Capa de dominio Python (main.py)│
+│  - reglas de negocio, modelos     │
+│  - solo stdlib de Python          │
+│  - devuelve el resultado          │
+└──────────┬───────────────────┘
+           │  Respuesta MessagePack sobre UDS
+           ▼
+┌──────────────────────────────┐
+│  Capa web Go                 │
+│  - construye la respuesta HTTP│
+└──────────┬───────────────────┘
+           │  Respuesta HTTP
+           ▼
+     Navegador / cliente
 ```
 
-### 2. AST Visitor (Transpiler)
+## Cómo funciona `pygo dev`
 
-El transpiler usa un AST visitor en Go para:
+`pygo dev` inicia un **supervisor de Go**. El supervisor:
 
-1. Parsear el archivo `.pgo` en un AST (parser en Go)
-2. Generar `gen_py.py` — código Python 1:1
-3. Generar `gen_go.go` — código Go mecánico
+1. Arranca el runtime de Python y se conecta a él sobre el UDS.
+2. Sirve peticiones HTTP en Go.
+3. Reenvía las llamadas de dominio a Python sobre MessagePack y transmite la respuesta de vuelta.
+4. Observa los archivos fuente y recarga al cambiar (recarga en caliente).
 
-El patrón visitor garantiza extensibilidad — nuevas características del DSL pueden agregarse sin romper los generadores existentes.
+Sin broker de mensajes aparte, sin gRPC, sin puerto TCP para la interop — solo un socket de sistema de archivos.
 
-### 3. Runtime Go
+## Cómo funciona `pygo build`
 
-- Sirve peticiones HTTP vía `net/http` (nativo, sin router externo)
-- Genera código Go que registra rutas y delega a Python vía UDS
-- Se comunica con Python vía **MessagePack sobre Sockets de Dominio Unix (UDS)**
+```bash
+# Binario estático único (solo Go)
+pygo build
 
-### 4. Runtime Python
-
-- Ejecuta el código `gen_py.py` generado
-- Maneja lógica de negocio, ORM y validación de tipos
-- Usa **únicamente Python stdlib** — sin frameworks pesados (sin Django, Flask, SQLAlchemy)
-
-## Principios de Diseño
-
-1. **Sin frameworks pesados**: Go usa `net/http` + `database/sql`; Python usa stdlib solamente.
-2. **Isomorfismo 1:1**: El DSL `.pgo` se mapea directamente a Python y se convierte mecánicamente a Go.
-3. **MessagePack + UDS interop**: Go y Python se comunican eficientemente vía protocolo binario sobre sockets Unix.
-4. **HTMX-first UI**: HTML impulsado por el servidor con HTMUX — ni React, Vue ni Svelte.
-5. **DevX ultraligero**: Configuración mínima, iteración rápida, tipado seguro de extremo a extremo.
-
-## Despliegue en Producción
-
-Para producción, PyGo soporta:
-
-- **PyOxidizer**: Empaqueta el runtime de Python en un binario único de Go vía `pygo build --embed-python`
-- **Despliegue binario único**: Un ejecutable con intérprete Python embebido
-
-## Estructura del Proyecto
-
-```
-pygo/
-├── cli/              # Comandos CLI (new, dev, gen, build, test)
-├── core/
-│   ├── transpiler/   # Parser, lexer, AST, generadores de código
-│   │   ├── lexer/
-│   │   ├── parser/
-│   │   ├── ast/
-│   │   └── generators/    # gen_go.go, gen_py.py
-│   └── runtime/      # Módulos runtime Python (db, validators, jobs)
-├── cmd/pygo/         # Punto de entrada
-├── examples/         # Aplicaciones de ejemplo
-│   ├── hello-world/
-│   └── blog/
-├── templates/        # Plantillas de scaffolding
-└── install.sh        # Instalador de dependencias Python
+# Binario estático único con Python integrado
+pygo build --embed-python
 ```
 
-## Próximos Pasos
+`pygo build --embed-python` integra el runtime de Python en el ejecutable único para que puedas desplegar un solo archivo sin instalación externa de Python.
 
-- [Conceptos Clave](/es/guides/core-concepts)
-- [Instalación](/es/guides/installation)
-- [Característica: Enum Types](/es/features/enum)
+## Módulos
+
+Un módulo es un par de:
+
+- Paquetes Go bajo `app/modules/<name>/` (lado web/HTTP)
+- Código Python bajo `app/modules/<name>/app/` (lado de dominio)
+
+El framework distribuye módulos internos (`core`, `auth`, `i18n`, `admin`, `notifications`, `ui`). Los módulos adicionales se registran en `pygo.toml` bajo `modules.installed` y se gestionan con `pygo module install`.
+
+## Principios de diseño
+
+1. **Solo nativo.** Go usa `net/http` + `database/sql`; Python usa la stdlib. Sin frameworks pesados.
+2. **Interop local.** MessagePack sobre un UDS — rápido, seguro, sin exposición de red.
+3. **Un proceso.** Un supervisor de Go es dueño del runtime de Python; el despliegue es un único binario.
+4. **Modular.** Las funciones viven en `app/modules/*`, divididas en un lado Go y un lado Python.
+
+## Siguientes pasos
+
+- **[Conceptos centrales](/guides/core-concepts/)**
+- **[Configuración](/reference/configuration/)**
+- **[Referencia de la CLI](/reference/cli/)**

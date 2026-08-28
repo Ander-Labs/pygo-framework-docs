@@ -1,116 +1,42 @@
 ---
-title: Optional Types
-description: Explicit nullability with String? syntax in PyGo.
+title: Optional Fields
+description: Nullable and optional values in PyGo domain models.
 ---
 
-# Optional Types
+# Optional Fields
 
-PyGo provides explicit nullability handling through the `Type?` syntax. Unlike Python's `None`, which can be ambiguous (is it a missing value or an intentionally unset value?), PyGo's `Type?` makes nullability explicit, compile-time checked, and transpiled consistently to both Go and Python.
+Optional (nullable) values are expressed with Python's `typing.Optional[...]`
+(or `| None` on Python 3.10+). PyGo does not use a DSL `?` modifier.
 
-## Basic Usage
+## Defining an optional field
 
-```pgo
-model User:
-  name: String
-  nickname: String?          # Optional (nullable), defaults to None
-  age: Int?                  # Optional (nullable), no default
-  updated: DateTime?          # Optional DateTime
-```
-
-## Optional vs Default
-
-```pgo
-model User:
-  # This field MUST be provided (not nullable)
-  name: String
-
-  # This field can be null, defaults to None
-  nickname: String?
-
-  # This field can be null, must be explicitly provided
-  age: Int?
-
-  # This field has a default value but is NOT nullable
-  status: String = "active"
-```
-
-## Generated Code
-
-**Go:**
-```go
-type User struct {
-    Name     string     // not nullable
-    Nickname *string    // pointer for nullable (Optional)
-    Age      *int       // pointer for nullable (Optional)
-    Status   string     // not nullable, has default
-    Updated  *time.Time // pointer for nullable DateTime
-}
-```
-
-**Python:**
 ```python
+from dataclasses import dataclass
 from typing import Optional
-from datetime import datetime
 
-class User(BaseModel):
+@dataclass
+class User:
+    id: str
     name: str
-    nickname: Optional[str] = None
-    age: Optional[int]
-    status: str = "active"
-    updated: Optional[datetime] = None
+    phone: Optional[str] = None     # may be absent
+    bio: Optional[str] = None
 ```
 
-## Database Representation
+## Behavior
 
-```sql
-CREATE TABLE user (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    nickname TEXT,           -- NULL allowed (String?)
-    age INTEGER,             -- NULL allowed (Int?)
-    status TEXT NOT NULL     -- NULL not allowed (String = "active")
-);
-```
-
-## Optional with Complex Types
-
-```pgo
-model Profile:
-  tags: Array[String]?      # Optional array
-  metadata: Map[String, String]?  # Optional map
-  config: Config?            # Optional model reference
-```
+- `None` means "no value". The data layer stores `NULL` (or omits the key).
+- On read, a missing column maps back to `None`.
 
 ## Validation
 
-Optional fields are validated at compile time:
+Optional fields that are present should still satisfy their type:
 
-```pgo
-user = User(name="Alice", age=30)
-
-# Valid — age is Int?, 30 is an Int
-user.age = 31
-
-# Valid — setting to None is always valid for Optional types
-user.age = None
+```python
+user.phone = "555-0100"   # str, OK
+# user.phone = 12345      # type error if validated
 ```
 
-## Best Practices
+## Best practices
 
-- Use `Type?` explicitly when a field can be null
-- Use `Type` (without `?`) when a field must always have a value
-- Always provide sensible defaults for optional fields where possible
-- Use `String?` rather than `String = None` for clarity
-- Prefer `?` syntax over `Optional[T]` for new projects
-
-## Migration from Earlier Versions
-
-```pgo
-# Old style (still supported, but not recommended)
-name: Optional[String]
-
-# New style (recommended)
-name: String?
-```
-
-Both generate the same code — Go `*T` and Python `Optional[T]`.
+- Use `Optional[T]` rather than allowing untyped `None` everywhere.
+- Provide explicit defaults (`= None`) in dataclasses to keep construction simple.

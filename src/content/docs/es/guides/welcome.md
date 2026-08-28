@@ -1,67 +1,43 @@
 ---
 title: Bienvenido a PyGo
-description: Bienvenido a la documentación de PyGo Framework. PyGo es un framework full-stack monolítico ultraligero Go+Python+HTMX con DSL isomórfico y generación de código 1:1.
+description: Bienvenido a la documentación del PyGo Framework. PyGo es un framework web ultraligero de doble lenguaje — Go se encarga de la capa web, Python de la capa de dominio, comunicándose a través de un UDS local con MessagePack.
 ---
-import { Card, CardGrid } from '@astrojs/starlight/components';
 
-# Bienvenido al Framework PyGo
+# Bienvenido al PyGo Framework
 
-**PyGo** es un framework full-stack monolítico ultraligero construido sobre Go + Python + HTMX. Cuenta con un DSL `.pgo` isomórfico que genera código Python 1:1 (`gen_py.py`) y código Go mecánico (`gen_go.go`), con interoperabilidad vía MessagePack sobre Sockets de Dominio Unix (UDS).
+**PyGo** es un framework web ultraligero, monolítico pero modular, que permite a cada lenguaje hacer lo que mejor sabe hacer:
 
-## Filosofía
+- **Go** se encarga de la capa HTTP/web — rápido, diminuto, un único binario estático, usando solo el paquete nativo `net/http`.
+- **Python** se encarga de la capa de dominio/lógica de negocio — expresivo, usando solo la biblioteca estándar de Python.
+- Se comunican entre sí a través de un **Unix Domain Socket (UDS) local** usando **MessagePack** — sub-milisegundo, sin red, sin costo de serialización.
 
-PyGo se basa en un principio simple: **usa solo lo nativo de Go y Python stdlib**. Sin frameworks pesados, sin bloat. Solo `net/http`, `database/sql`, y la biblioteca estándar de Python — combinados con HTMX para UI impulsada por el servidor.
+## ¿Por qué PyGo?
 
-## Estado de v1.0.0
+PyGo se construye sobre un principio: **usa solo lo nativo de la stdlib de Go y Python**. Cero frameworks pesados, cero inflación. Solo `net/http`, `database/sql` y la biblioteca estándar de Python.
 
-El framework está **estable en v1.0.0** con las siguientes características críticas completas:
+- **Un solo proceso.** Sin microservicios, sin orquestación de contenedores. `pygo dev` ejecuta un supervisor de Go que arranca el runtime de Python sobre UDS.
+- **Binario único.** `pygo build --embed-python` integra Python en un solo archivo desplegable.
+- **DX simple.** Escribe rutas en Go y lógica de dominio en Python; llama a Python desde Go a través de la capa de interoperabilidad y obtén resultados de vuelta.
 
-- **Enum Types**: Soporte native de enums con validación en tiempo de compilación
-- **ForeignKey & JOINs**: Generación automática de JOINs y manejo de relaciones
-- **Array[T]**: Tipos de arreglo genéricos con seguridad de tipos completa
-- **Map[K]V**: Tipos de mapa genéricos con restricciones de clave-valor
-- **Optional**: Nulidad explícita (sintaxis `String?`)
-- **UUID / Email / DateTime / URL / Phone / Decimal**: Tipos escalares validados
+## Inicio rápido
 
-## Roadmap (Congelado hasta v1.0)
+```bash
+# Instalar la CLI (Linux / macOS / Windows)
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 
-Las siguientes características están congeladas (no iniciadas) hasta v1.0.0:
-
-- PyGo Cloud, Mobile, Desktop, Marketplace, MCP, Extensiones IDE
-- i18n (del lado del framework), WebSockets, File Upload, Asset Pipeline
-
-## Qué Incluye
-
-<Card title="PyGo Framework" icon="open-book">
-  Framework full-stack monolítico con backend Go (net/http + database/sql) y runtime Python, comunicándose vía MessagePack sobre UDS.
-</Card>
-
-## Estructura del Proyecto
-
-```
-pygo/
-├── cli/              # CLI: new, dev, gen, build, test
-├── core/
-│   ├── transpiler/   # Parser, lexer, AST, generadores
-│   └── runtime/      # Runtime Python (db, validators, jobs)
-├── cmd/pygo/         # Punto de entrada
-├── examples/         # hello-world, blog
-└── templates/        # Scaffolding de proyectos
+# Generar, desarrollar, desplegar
+pygo new myapp
+cd myapp
+pygo dev
 ```
 
-## Próximos Pasos
+Abre http://127.0.0.1:8080 en tu navegador.
 
-<CardGrid stagger>
-<Card title="Comenzar" icon="rocket" href="/es/guides/getting-started">
-  Instala PyGo y construye tu primera aplicación en menos de 5 minutos.
-</Card>
-<Card title="Arquitectura" icon="globe" href="/es/guides/architecture">
-  Entiende cómo funciona el monolito Go+Python+HTMX de PyGo.
-</Card>
-<Card title="Referencia de Características" icon="document" href="/es/features/enum">
-  Explora el DSL tipado, el transpiler y el pipeline de generación de código.
-</Card>
-<Card title="Referencia API" icon="setting" href="/es/reference/cli">
-  Documentación completa de CLI, runtime y API del transpiler.
-</Card>
-</CardGrid>
+> Versión estable actual: **v2.2.4** (requiere Go 1.26.6+ y Python 3.11+).
+
+## Dónde ir a continuación
+
+- **[Introducción](/guides/getting-started/)** — instala PyGo y construye tu primera app.
+- **[Arquitectura](/guides/architecture/)** — entiende cómo funciona la división Go/Python.
+- **[Conceptos centrales](/guides/core-concepts/)** — módulos, `pygo.toml` y la interoperabilidad UDS.
+- **[Referencia de la CLI](/reference/cli/)** — cada comando de `pygo`.

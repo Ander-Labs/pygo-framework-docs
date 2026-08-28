@@ -1,148 +1,96 @@
 ---
 title: Core Concepts
-description: Learn about PyGo's .pgo DSL, code generation, and MessagePack interop.
+description: Modules, pygo.toml, entrypoints, and how Go calls Python over the UDS in PyGo.
 ---
 
 # Core Concepts
 
-This guide covers the fundamental concepts of PyGo: the `.pgo` DSL, code generation pipeline, and Go↔Python interop.
+This guide covers the fundamental concepts of PyGo: modules, the `pygo.toml` config, the two entrypoints, and the Go↔Python interop.
 
-## The `.pgo` DSL
+## Modules
 
-PyGo uses a `.pgo` file as the single source of truth. The DSL is **isomorphic to Python** — meaning:
+A PyGo project is a set of **modules**. Each module is a directory with two sides:
 
-- `gen_py.py`: Generates 1:1 Python code (identical syntax and semantics)
-- `gen_go.go`: Mechanically generates Go code (deterministic translation from AST)
+- A **Go side** under `app/modules/<name>/` that handles HTTP, routing, and middleware.
+- A **Python side** under `app/modules/<name>/app/` that implements domain and business logic.
 
-Example `.pgo` file:
+The framework ships internal modules: `core`, `auth`, `i18n`, `admin`, `notifications`, `ui`. These are listed in `pygo.toml` under `modules.internal`. Extra modules you add go under `modules.installed` and are installed with `pygo module install`.
 
-```pgo
-enum Status:
-  active
-  inactive
-  pending
+## The `pygo.toml` file
 
-model User:
-  id: UUID
-  email: Email
-  name: String
-  status: Status
-  tags: Array[String]
-  metadata: Map[String]String
-  created: DateTime
-  updated: DateTime?
+`pygo.toml` is the single project configuration file. A real example:
 
-handler greet:
-  greet(name: String) -> String:
-    return f"Hello, {name}!"
+```toml
+[project]
+name = "pygo-framework"
+version = "2.2.4"
+description = "PyGo Framework — dual-language web framework"
 
-route GET /hello/:name -> greet
+[framework]
+entrypoint_web = "app/modules/core/web/entry.go"
+entrypoint_python = "app/modules/core/app/main.py"
+python_path = "app"
+
+[server]
+host = "127.0.0.1"
+port = 8080
+socket = "storage/.pygo.sock"
+
+[python]
+interpreter = "python3"
+
+[modules]
+internal = ["core","auth","i18n","admin","notifications","ui"]
+installed = []
+
+[database]
+default = "sqlite"
+
+[i18n]
+locales_dir = "app/modules/core/app/locales"
+fallback = "en"
 ```
 
-## Code Generation Pipeline
+The two entrypoints tell the supervisor where to start:
 
-```
-1. Write .pgo file
-   ↓
-2. Go AST parser builds AST from .pgo
-   ↓
-3. gen_py.py — 1:1 Python output (gen_py)
-   ↓
-4. gen_go.go — Mechanical Go output (gen_go, from AST visitor)
-   ↓
-5. Go runtime serves HTTP via net/http
-   ↓
-6. Python runtime executes logic via stdlib
-   (interoperates via MessagePack + UDS)
-```
+- `framework.entrypoint_web` — the Go file that serves HTTP.
+- `framework.entrypoint_python` — the Python file that boots the domain layer.
+- `python_path` — the importable Python root (`app`).
 
-### gen_py: 1:1 Python Output
+## The UDS socket
 
-The `.pgo` file uses Python-like syntax. `gen_py` produces **identical** Python code — no transformations needed. This means your IDE, linters, and type checkers all work out of the box.
+`server.socket` is the path of the Unix Domain Socket used for interop (default `storage/.pygo.sock`). Go and Python communicate only through this socket — there is no network port for the interop channel.
 
-### gen_go: Mechanical Go Output
+## How Go calls Python
 
-The `gen_go` step mechanically translates the `.pgo` AST into Go code using a visitor pattern. This translation is **not heuristic** — it follows deterministic rules:
+When the Go web layer needs domain logic, it invokes a Python function through the interop layer. Conceptually:
 
-| PyGo DSL Type   | Python Type            | Go Type         |
-|-----------------|------------------------|-----------------|
-| `String`        | `str`                  | `string`        |
-| `Int`           | `int`                  | `int`           |
-| `Float`         | `float`                | `float64`       |
-| `Bool`          | `bool`                 | `bool`          |
-| `UUID`          | `uuid.UUID`            | `string`        |
-| `Email`         | `str` (validated)      | `string`        |
-| `DateTime`      | `datetime`             | `time.Time`     |
-| `URL`           | `str`                  | `string`        |
-| `Phone`         | `str`                  | `string`        |
-| `Decimal`       | `Decimal`              | `string`        |
-| `Array[T]`      | `list[T]`              | `[]T`           |
-| `Map[K]V`       | `dict[K, V]`           | `map[K]V`       |
-| `Optional[T]`   | `T \| None`            | `*T`            |
-| `Enum`          | `enum.Enum`            | `type ... string` or `int` |
-
-## MessagePack + UDS Interop
-
-The Go runtime and Python runtime communicate via **MessagePack over Unix Domain Sockets (UDS)**:
-
-```
-Go (net/http handler)
-  → MessagePack encode
-  → Write to UDS socket
-  → Python reads from UDS socket
-  → MessagePack decode
-  → Execute business logic (stdlib only)
-  → Return result via UDS → Go → HTTP response
+```go
+// Go web layer
+result, err := pygo.Call("module.handler", map[string]any{ /* args */ })
 ```
 
-Benefits:
+That call is encoded as MessagePack, written to the UDS, decoded in Python, executed by the domain layer, and the result is sent back the same way. From the Python side you just write ordinary Python functions in the standard library; the supervisor exposes them to Go.
 
-- **Performance**: Binary protocol, no JSON overhead
-- **Security**: Unix sockets, no network exposure
-- **Simplicity**: Standard Go interface for Python calls
-
-## Type System
-
-PyGo extends the type system with compile-time validated types:
-
-| PyGo Type       | Python Equivalent    | Go Equivalent         |
-|-----------------|---------------------|----------------------|
-| `UUID`          | `uuid.UUID`         | `string`             |
-| `Email`         | `str` (validated)   | `string`             |
-| `DateTime`      | `datetime.datetime` | `time.Time`          |
-| `Array[T]`      | `list[T]`           | `[]T`                |
-| `Map[K, V]`     | `dict[K, V]`        | `map[K]V`            |
-| `Optional[T]`   | `T \| None`         | `*T`                 |
-| `Enum`          | `enum.Enum`         | `type ... int/string`|
-| `URL`           | `str`               | `string`             |
-| `Phone`         | `str`               | `string`             |
-| `Decimal`       | `Decimal`           | `string`             |
-
-## Optional Types
-
-PyGo provides explicit nullability handling through the `Optional[T]` type.
-
-```pgo
-model User:
-  name: String
-  nickname: String?        # Optional (nullable)
-  age: Int?                # Optional (nullable, no default)
-  status: String = "active" # Not nullable, has default
+```python
+# Python domain layer (app/modules/<name>/app/...)
+def handler(args):
+    # business logic with the Python stdlib
+    return {"ok": True}
 ```
 
-- `String?` — Optional type, can be NULL
-- `String = "default"` — Not nullable, has a default value
+This keeps a clean boundary:
 
-## File Structure Rules
+- **Go** = web transport, routing, response building.
+- **Python** = domain rules, models, integration logic.
 
-| Extension | Responsibility |
-|-----------|----------------|
-| `.pgo`    | ONLY business logic (handlers, models, routes) |
-| `.html`   | ONLY views (HTMX templates) |
-| `.toml`   | ONLY config (`pygo.toml`) |
+## Database and i18n
 
-## Next Steps
+- `database.default` selects the default database (e.g. `sqlite`). PyGo uses `database/sql` on the Go side and Python stdlib DB access on the Python side.
+- `i18n.locales_dir` points to translation files; `i18n.fallback` is the fallback language (e.g. `en`).
 
-- [Architecture Guide](/guides/architecture)
-- [Installation Guide](/guides/installation)
-- [Feature: Enum Types](/features/enum)
+## Next steps
+
+- **[Architecture](/guides/architecture/)**
+- **[Configuration](/reference/configuration/)**
+- **[CLI Reference](/reference/cli/)**

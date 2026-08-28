@@ -1,60 +1,43 @@
 ---
 title: Welcome to PyGo
-description: Welcome to the PyGo Framework documentation. PyGo is an ultralight Go+Python+HTMX monolithic framework with isomorphic DSL and 1:1 code generation.
+description: Welcome to the PyGo Framework documentation. PyGo is an ultralight dual-language web framework — Go owns the web layer, Python owns the domain layer, communicating over a local UDS with MessagePack.
 ---
-import { Card, CardGrid } from '@astrojs/starlight/components';
 
 # Welcome to PyGo Framework
 
-**PyGo** is an ultralight, monolithic full-stack framework built on Go + Python + HTMX. It features an isomorphic `.pgo` DSL that generates 1:1 Python code (`gen_py.py`) and mechanical Go code (`gen_go.go`), with interop via MessagePack over Unix Domain Sockets (UDS).
+**PyGo** is an ultralight, monolithic-but-modular web framework that lets each language do what it is best at:
 
-## Core Philosophy
+- **Go** owns the HTTP/web layer — fast, tiny, single static binary, using only the native `net/http` package.
+- **Python** owns the domain/business-logic layer — expressive, using only the Python standard library.
+- They talk to each other over a **local Unix Domain Socket (UDS)** using **MessagePack** — sub-millisecond, no network, no serialization tax.
 
-PyGo is built on a simple principle: **use only what is native to Go and Python stdlib**. Zero heavy frameworks, zero bloat. Just `net/http`, `database/sql`, and the Python standard library — combined with HTMX for server-driven UI.
+## Why PyGo?
 
-## v1.0.0 — Status
+PyGo is built on one principle: **use only what is native to Go and Python stdlib**. Zero heavy frameworks, zero bloat. Just `net/http`, `database/sql`, and the Python standard library.
 
-The framework is **v1.0.0 stable** with the following critical features complete:
+- **One process.** No microservices, no container orchestration. `pygo dev` runs a Go supervisor that boots the Python runtime over UDS.
+- **Single binary.** `pygo build --embed-python` bundles Python into one deployable file.
+- **Simple DX.** Write routes in Go and domain logic in Python; call Python from Go through the interop layer and get results back.
 
-- **Enum Types**: Type-safe enums with compile-time validation
-- **ForeignKey & JOINs**: Automatic JOIN generation and relationship handling
-- **Array[T]**: Generic array types with full type safety
-- **Map[K]V**: Generic map types with key-value type constraints
-- **Optional**: Explicit nullability (`String?` syntax)
-- **UUID / Email / DateTime / URL / Phone / Decimal**: Validated scalar types
+## Quick start
 
-## Project Structure
+```bash
+# Install the CLI (Linux / macOS / Windows)
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 
-```
-pygo/
-├── cli/              # CLI: new, dev, gen, build, test
-├── core/
-│   ├── transpiler/   # Parser, lexer, AST, generators
-│   └── runtime/      # Python runtime (db, validators, jobs)
-├── cmd/pygo/         # Entry point
-├── examples/         # hello-world, blog
-└── templates/        # Project scaffolding
+# Scaffold, develop, ship
+pygo new myapp
+cd myapp
+pygo dev
 ```
 
-## What's Included
+Open http://127.0.0.1:8080 in your browser.
 
-<Card title="PyGo Framework" icon="open-book">
-  Full-stack monolithic framework with Go backend (net/http + database/sql) and Python runtime, communicating via MessagePack over UDS.
-</Card>
+> Current stable release: **v2.2.4** (requires Go 1.26.6+ and Python 3.11+).
 
-## Next Steps
+## Where to go next
 
-<CardGrid stagger>
-<Card title="Getting Started" icon="rocket" href="/guides/getting-started">
-  Install PyGo and build your first app in under 5 minutes.
-</Card>
-<Card title="Architecture Guide" icon="globe" href="/guides/architecture">
-  Understand how PyGo's Go+Python+HTMX monolith works.
-</Card>
-<Card title="Feature Reference" icon="document" href="/features/enum">
-  Explore PyGo's typed DSL, transpiler, and code generation pipeline.
-</Card>
-<Card title="API Reference" icon="setting" href="/reference/cli">
-  Full CLI, runtime, and transpiler API documentation.
-</Card>
-</CardGrid>
+- **[Getting Started](/guides/getting-started/)** — install PyGo and build your first app.
+- **[Architecture](/guides/architecture/)** — understand how the Go/Python split works.
+- **[Core Concepts](/guides/core-concepts/)** — modules, `pygo.toml`, and the UDS interop.
+- **[CLI Reference](/reference/cli/)** — every `pygo` command.

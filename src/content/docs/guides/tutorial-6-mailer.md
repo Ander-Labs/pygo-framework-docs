@@ -1,235 +1,62 @@
 ---
-title: Tutorial 6 — Email with Mailer
-description: Send emails using PyGo's native mailer package (SMTP + templates + bulk).
+title: Tutorial 6 — Mailer
+description: Send email from PyGo using a Python domain module invoked over the UDS from Go.
 ---
 
-# Tutorial 6: Envío de Emails
+# Tutorial 6 — Mailer
 
-This tutorial demonstrates PyGo's **native `mailer` package** — SMTP email sending with templates and bulk support.
+This tutorial sends email from PyGo: a **Python domain module** owns the SMTP logic
+and the **Go web layer** triggers it from an HTTP route.
 
-## 🎯 What You'll Build
+## What you'll build
 
-A contact form that sends email notifications using:
-- SMTP configuration
-- HTML templates
-- Bulk sending capabilities
+- A Python `mailer` module with a `send` function.
+- A `POST /welcome` route (Go) that calls it.
+- Optional HTML templating in Python.
 
-## 📝 Step 1: Configure SMTP
+## 1. Python mailer module
 
-```toml
-# pygo.toml
-[mailer]
-host = "smtp.gmail.com"
-port = 587
-username = "your-app@gmail.com"
-password = "your-app-password"  # Use environment variable in production
-from = "no-reply@yourapp.com"
+```python
+# app/modules/mailer/app/mailer.py
+import smtplib
+from email.message import EmailMessage
 
-# Optional: enable queueing for high volume
-queue = true
+SMTP_HOST = "localhost"
+SMTP_PORT = 25
+
+def send(to: str, subject: str, html: str, text: str = "") -> dict:
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["To"] = to
+    msg.set_content(text or " ")
+    msg.add_alternative(html, subtype="html")
+    with smtplib.SMTP(SMTP_HOST, SMTP_PORT) as s:
+        s.send_message(msg)
+    return {"sent_to": to, "subject": subject}
 ```
 
-## 📝 Step 2: Create HTML Email Template
+## 2. Go route
 
-Create `app/templates/emails/contact.html`:
-
-```html
-<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8">
-  <title>Thank You for Your Message</title>
-</head>
-<body style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
-  <h1>Thank You, {{ name }}!</h1>
-  
-  <p>We received your message:</p>
-  
-  <blockquote style="border-left: 3px solid #ccc; padding-left: 1em; margin: 1em 0;">
-    {{ message }}
-  </blockquote>
-
-  <p>Our team will respond within 24 hours.</p>
-
-  <hr>
-  <p style="color: #666; font-size: 0.9em;">
-    PyGo Framework • Automated Email System
-  </p>
-</body>
-</html>
+```go
+func Welcome(w http.ResponseWriter, r *http.Request) {
+    var body struct{ To string }
+    json.NewDecoder(r.Body).Decode(&body)
+    res := pygo.Call("mailer.send", body.To, "Welcome!", "<h1>Welcome</h1>")
+    json.NewEncoder(w).Encode(res)
+}
 ```
 
-## 📝 Step 3: Send Email in Handler
+## 3. HTML template (optional)
 
-```pgo
-from mailer import Send, WithTemplate
+Keep templates as Python strings or files and render in the domain layer:
 
-# Load template once at startup
-contact_template = WithTemplate("emails/contact.html")
-
-handler contact:
-  contact(name: String, email: Email, message: String) -> String:
-    # Log the contact submission
-    log.info("Contact form submitted", {"email": email})
-
-    # Send confirmation email to user
-    Send(
-      to=[email],
-      subject="Thank you for your message!",
-      html=contact_template.render({
-        "name": name,
-        "message": message,
-      }),
-    )
-
-    # Send notification to admin
-    Send(
-      to=["admin@yourapp.com"],
-      subject=f"New contact form submission from {name}",
-      html=f"""
-      <h2>New Contact Submission</h2>
-      <p><strong>Name:</strong> {name}</p>
-      <p><strong>Email:</strong> {email}</p>
-      <p><strong>Message:</strong> {message}</p>
-      """,
-    )
-
-    return '<div class="alert alert-success">✅ Message sent! We will reply soon.</div>'
+```python
+def render_welcome(name: str) -> str:
+    return f"<h1>Welcome, {name}!</h1>"
 ```
 
-## 📝 Step 4: HTML Contact Form
+## Notes
 
-```html
-<form
-  hx-post="/contact"
-  hx-swap="outerHTML"
-  x-data="{ submitting: false }"
-  @submit="submitting = true"
->
-  <div>
-    <label>Name</label>
-    <input type="text" name="name" required />
-  </div>
-
-  <div>
-    <label>Email</label>
-    <input type="email" name="email" required />
-  </div>
-
-  <div>
-    <label>Message</label>
-    <textarea name="message" rows="5" required></textarea>
-  </div>
-
-  <button type="submit" :disabled="submitting">
-    <span x-show="!submitting">Send Message</span>
-    <span x-show="submitting">⏳ Sending...</span>
-  </button>
-</form>
-```
-
-## 📋 Mailer Features
-
-### Single Email
-
-```pgo
-from mailer import Send
-
-Send(
-  to=["user@example.com"],
-  subject="Welcome!",
-  text="Your account was created.",
-  html="<h1>Welcome!</h1><p>Your account was created.</p>",
-)
-```
-
-### Template-based Email
-
-```pgo
-from mailer import WithTemplate
-
-tmpl = WithTemplate("emails/welcome.html")
-Send(
-  to=[user.email],
-  subject="Welcome to the platform!",
-  html=tmpl.render({"name": user.name, "verify_url": verify_url}),
-)
-```
-
-### Bulk Emails
-
-```pgo
-from mailer import SendBulk
-
-messages = []
-for user in users:
-  messages.append({
-    "to": [user.email],
-    "subject": "Newsletter Update",
-    "html": render_template("emails/newsletter.html", {"user": user}),
-  })
-
-# Send all emails (uses queue if enabled)
-SendBulk(messages)
-```
-
-### Queue Integration
-
-```pgo
-# When queue=true in config, emails are queued and sent
-# asynchronously by the pygo worker process
-# No code changes needed — Send() automatically queues
-```
-
-## ⚙️ Environment-based Configuration
-
-```bash
-# Use environment variables for credentials
-export MAIL_HOST="smtp.sendgrid.net"
-export MAIL_PORT="587"
-export MAIL_USERNAME="apikey"
-export MAIL_PASSWORD="SG.xxxxx"
-export MAIL_FROM="noreply@yourapp.com"
-```
-
-```toml
-# pygo.toml — reference env vars
-[mailer]
-host = "${MAIL_HOST}"
-port = "${MAIL_PORT}"
-username = "${MAIL_USERNAME}"
-password = "${MAIL_PASSWORD}"
-from = "${MAIL_FROM}"
-```
-
-## 🧪 Testing Emails
-
-```pgo
-from mailer import TestMailer
-
-test_mailer = TestMailer()
-
-# Capture sent emails instead of sending
-test_mailer.capture()
-
-Send(to=["test@example.com"], subject="Test", html="<p>Hi</p>")
-
-# Inspect captured emails
-emails = test_mailer.sent()
-assert len(emails) == 1
-assert emails[0].to == ["test@example.com"]
-assert emails[0].subject == "Test"
-```
-
-## 🚀 Pro Tips
-
-1. **Always use templates** for HTML emails — never inline HTML in `.pgo` files
-2. **Enable queueing** for high volume (>100 emails/minute)
-3. **Use environment variables** for credentials — never hardcode
-4. **Test with TestMailer** — never send real emails in tests
-
-## 🚀 Next Steps
-
-- [pygo-mcp v0.1.0](/mcp) — AI assistant integration
-- [Mailer API Reference](/reference/runtime-api#mailer)
-- [pygo-notifications-enterprise](/plugins/notifications-enterprise) — for WhatsApp Business API
+- Read SMTP credentials from environment variables, never hardcode them.
+- For bulk sends, dispatch a `send_email` job (see Tutorial 3) instead of blocking
+  the HTTP request.

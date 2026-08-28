@@ -1,107 +1,68 @@
 ---
-title: Tutorial 1 — Hello World with Storage
-description: Build a file upload app using PyGo native storage package (local + S3 compatible).
+title: Tutorial 1 — File Storage
+description: Build a file upload flow in PyGo using a Python domain module and a Go HTTP route.
 ---
 
-# Tutorial 1: Hello World con Storage
+# Tutorial 1 — File Storage
 
-This tutorial shows you how to build a file upload application using PyGo's **native `storage` package** — zero-config local storage that works out of the box.
+This tutorial builds a small file-upload flow using PyGo's real architecture:
+a **Python domain module** handles the file write, and the **Go web layer** serves
+the HTTP route.
 
-## 🎯 What You'll Build
+## What you'll build
 
-A simple file upload app where users can:
-- Upload files via a form
-- See uploaded files in a list
-- Download files by ID
+- An HTTP `POST /upload` route (Go) that receives a file.
+- A Python function that saves the file to `./uploads` and returns a public URL.
+- A `GET /files/:id` route that serves it back.
 
-## 📁 Project Structure
+## 1. Python domain module
 
-```
-myapp/
-├── app/
-│   ├── web/
-│   │   └── upload.pgo      ← Model, handler, route
-│   └── templates/
-│       └── upload.html     ← HTMX form + list
-└── pygo.toml
-```
+```python
+# app/modules/storage/app/storage.py
+import os
+import uuid
 
-## 📝 Step 1: Define the Model & Handler
+UPLOAD_DIR = os.path.join(os.getcwd(), "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-Create `app/web/upload.pgo`:
-
-```pgo
-# Import the storage package (built into PyGo)
-from storage import LocalStore
-
-# Define a file record model
-model UploadedFile:
-  id: String
-  filename: String
-  content_type: String
-  size: Integer
-  created: DateTime
-
-# Initialize local storage
-store = LocalStore("./uploads", "/files")
-
-handler upload:
-  upload_file(file: File) -> String:
-    # Save file using native storage package
-    result = store.save(file)
-    return f"File saved: {result['id']}"
-
-# Route the upload form submission
-route POST /upload -> upload
+def save_file(filename: str, data: bytes) -> dict:
+    fid = uuid.uuid4().hex
+    path = os.path.join(UPLOAD_DIR, fid)
+    with open(path, "wb") as f:
+        f.write(data)
+    return {"id": fid, "url": f"/files/{fid}", "name": filename}
 ```
 
-## 📝 Step 2: Create the HTMX Template
+## 2. Go HTTP route
 
-Create `app/templates/upload.html`:
-
-```html
-<div x-data="{ uploading: false }">
-  <form
-   hx-post="/upload"
-    hx-swap="outerHTML"
-    enctype="multipart/form-data"
-    @submit="uploading = true"
-  >
-    <input type="file" name="file" required />
-    <button :disabled="uploading">
-      <span x-show="!uploading">Upload</span>
-      <span x-show="uploading">Uploading...</span>
-    </button>
-  </form>
-</div>
+```go
+// app/modules/storage/web/handler.go (conceptual)
+func Upload(w http.ResponseWriter, r *http.Request) {
+    file, header, err := r.FormFile("file")
+    if err != nil { http.Error(w, err.Error(), 400); return }
+    defer file.Close()
+    data, _ := io.ReadAll(file)
+    result := pygo.Call("storage.save_file", header.Filename, data)
+    json.NewEncoder(w).Encode(result)
+}
 ```
 
-## 📝 Step 3: Run and Test
+## 3. Serve it back
 
-```bash
-# Start development server
-pygo dev
-
-# Upload a file
-curl -F "file=@test.txt" http://localhost:8080/upload
+```go
+http.HandleFunc("/files/", func(w http.ResponseWriter, r *http.Request) {
+    id := strings.TrimPrefix(r.URL.Path, "/files/")
+    http.ServeFile(w, r, filepath.Join("uploads", id))
+})
 ```
 
-Visit `http://localhost:8080/templates/upload.html` in your browser.
+## How it fits together
 
-## 🏗️ What's Happening
+The browser hits Go (fast HTTP). Go calls the Python module over the UDS with
+MessagePack and gets a typed result back. Python owns the file logic; Go owns the
+wire. Run it all with `pygo dev`.
 
-When you write `from storage import LocalStore` in `.pgo`:
+## Next steps
 
-1. **Transpiler** generates both:
-   - `gen_go.go` — creates a `*storage.LocalStore` instance
-   - `gen_py.py` — creates a `storage.LocalStore` instance
-2. **Runtime** initializes storage on startup
-3. **Handler** uses the store transparently — no configuration needed
-
-This is the power of PyGo's native packages — written in Go, exposed to Python, works out of the box.
-
-## 🚀 Next Steps
-
-- [Tutorial 2: Multi-Tenancy with Auth](/tutorial-2-multitenancy)
-- [Storage API Reference](/reference/runtime-api)
-- [pygo module CLI](/reference/cli) (install additional packages)
+- Add size/type validation in `save_file`.
+- Move `UPLOAD_DIR` to `pygo.toml` under `[server]` or a storage config.

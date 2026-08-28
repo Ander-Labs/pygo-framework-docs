@@ -1,29 +1,28 @@
 ---
 title: CLI Reference
-description: PyGo Framework command-line interface reference.
+description: PyGo Framework command-line interface reference (v2.2.4).
 ---
 
 # PyGo CLI Reference
 
-The PyGo CLI provides commands for project management, transpilation, and deployment.
-
-## Global Options
+The `pygo` CLI manages your project end to end: scaffolding, development server,
+build, tests, migrations, docs, and self-update.
 
 ```bash
-pygo [flags] <command> [args]
+pygo [command] [arguments]
 ```
 
-| Flag | Description | Default |
-|------|-------------|---------|
-| `--verbose` / `-v` | Enable verbose output | `false` |
-| `--config` | Path to config file | `./pygo.toml` |
-| `--help` / `-h` | Show help | — |
+## Global behavior
+
+- Run `pygo` with no arguments to print the banner and the command list.
+- The CLI reads `pygo.toml` from the current directory when running project commands
+  (`dev`, `build`, `test`, `migrate`, `seed`, `fmt`, `lint`, `docs`, `info`, `doctor`).
 
 ## Commands
 
 ### `pygo new <project-name>`
 
-Create a new PyGo project.
+Scaffold a new PyGo project (Go web layer + Python domain layer).
 
 ```bash
 pygo new myapp
@@ -31,229 +30,133 @@ cd myapp
 pygo dev
 ```
 
-**Options:**
-
-| Flag | Description |
-|------|-------------|
-| `--template` | Template to use (web, api, cli) |
-| `--python-version` | Python version constraint |
-
----
-
 ### `pygo dev`
 
-Start the development server with hot reload.
+Start the development server with hot reload. A Go supervisor boots the Python
+runtime over a local Unix Domain Socket (UDS) and serves HTTP.
 
 ```bash
 pygo dev
 ```
 
-**Options:**
-
 | Flag | Description | Default |
 |------|-------------|---------|
 | `--port` / `-p` | Server port | `8080` |
-| `--host` | Bind address | `0.0.0.0` |
-| `--no-transpile` | Skip transpilation | `false` |
-
----
-
-### `pygo gen [file]`
-
-Transpile `.pgo` files into `gen_py.py` and `gen_go.go`.
-
-```bash
-# Transpile all .pgo files
-pygo gen
-
-# Transpile specific file
-pygo gen app/web/app.pgo
-```
-
-**Transpilation targets:**
-
-| Flag | Target | Output |
-|------|--------|--------|
-| `--go` | Go backend | `gen_go.go` |
-| `--python` | Python backend | `gen_py.py` |
-| `--both` | Both backends | `gen_go.go` + `gen_py.py` |
-
----
+| `--host` | Bind address | `127.0.0.1` |
 
 ### `pygo build`
 
-Build the project for production.
+Build for production.
 
 ```bash
-# Build with embedded Python
+# Single binary with the Python runtime embedded
 pygo build --embed-python
 
-# Build Go-only (no Python runtime)
-pygo build --go-only
+# Go binary only (Python runs alongside via UDS)
+pygo build
 ```
-
-**Options:**
 
 | Flag | Description |
 |------|-------------|
-| `--embed-python` | Embed Python interpreter |
-| `--go-only` | Generate Go binary only |
-| `--output` / `-o` | Output path |
-| `--compress` | Compress binary |
+| `--embed-python` | Bundle the Python interpreter/runtime into one binary |
+| `--output` / `-o` | Output path for the binary |
 
----
+### `pygo test [module]`
 
-### `pygo test`
-
-Run tests.
+Run tests for the whole project or a specific module.
 
 ```bash
 pygo test
-pygo test -v ./...
+pygo test core
 ```
 
-**Options:**
+### `pygo run <task>`
 
-| Flag | Description |
-|------|-------------|
-| `--python` | Run Python tests |
-| `--go` | Run Go tests |
-| `--coverage` | Generate coverage report |
-
----
-
-### `pygo worker [script.py]`
-
-Start the background job worker (Python context).
+Execute a task from the `tasks/` directory.
 
 ```bash
-# Start worker for jobs.py
-pygo worker app/core/jobs.py
-
-# With concurrency
-pygo worker --concurrency 10 app/core/jobs.py
+pygo run seed_users
 ```
 
----
+### `pygo migrate up | down | status`
 
-### `pygo module install <module-name>`
-
-Install a PyGo module from the registry.
+Run pending migrations, roll back the last migration, or show migration status.
 
 ```bash
-# Install a module
+pygo migrate up
+pygo migrate status
+```
+
+### `pygo seed`
+
+Execute database seeders.
+
+### `pygo fmt`
+
+Format Go and Python code in the project.
+
+### `pygo lint`
+
+Validate project structure and code (entrypoints, module layout, `pygo.toml`).
+
+### `pygo docs`
+
+Generate project documentation.
+
+### `pygo version`
+
+Print the CLI version (e.g. `pygo v2.2.4-native`).
+
+### `pygo upgrade`
+
+Update the CLI to the latest GitHub release.
+
+- Resolves the latest tag via the GitHub API.
+- Downloads the raw binary `pygo-v{version}-{os}-{arch}` (+ `.exe` on Windows).
+- Verifies it against `checksums.txt` (SHA-256) when published.
+- Installs it in place (overwrites the current executable).
+
+```bash
+pygo upgrade            # latest
+pygo upgrade v2.2.4     # specific version
+```
+
+:::tip
+If you are inside a git checkout of the framework, `pygo upgrade` prefers a
+`git pull origin main` + local rebuild over the binary download.
+:::
+
+### `pygo module install | list | search | remove | update`
+
+Manage modules from the registry.
+
+```bash
 pygo module install pygo-i18n
-
-# Install specific version
-pygo module install pygo-i18n@v0.1.0
-
-# Install with peer dependencies
-pygo module install pygo-erp
-```
-
-**Options:**
-
-| Flag | Description |
-|------|-------------|
-| `--version` | Specific version |
-| `--peer-deps` | Install peer dependencies (default: auto) |
-
----
-
-### `pygo module list`
-
-List all installed modules.
-
-```bash
 pygo module list
-
-# Output:
-# NAME          VERSION  DESCRIPTION
-# pygo-framework  1.2.0  Full-stack Go+Python framework
-# pygo-i18n       0.1.0  Internationalization
+pygo module search auth
+pygo module update pygo-i18n
+pygo module remove pygo-i18n
 ```
 
-**Options:**
+### `pygo info`
 
-| Flag | Description |
-|------|-------------|
-| `--outdated` | Show modules with newer versions |
-| `--global` | Include globally installed modules |
+Show project information (name, version, modules, entrypoints).
 
----
+### `pygo doctor`
 
-### `pygo module search <query>`
+Diagnose project health (Go/Python availability, socket, config, module wiring).
 
-Search the PyGo module registry.
+## Installation of the CLI itself
+
+The CLI is distributed as a raw binary per OS/arch. The fastest install:
 
 ```bash
-pygo module search i18n
-pygo module search "background jobs"
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 ```
 
----
-
-### `pygo module uninstall <module-name>`
-
-Uninstall a module.
-
-```bash
-pygo module uninstall pygo-i18n
-```
-
----
-
-## Registry
-
-PyGo modules are fetched from the static JSON registry:
-
-```
-https://raw.githubusercontent.com/pygo-labs/pygo-registry/main/registry.json
-```
-
-Available modules include:
-
-| Module | Core Package | Description |
-|--------|-------------|-------------|
-| `pygo-framework` | `core`, `http`, `storage`, `cache`, `queue`, `logger`, `validator`, `mailer`, `backup` | Core framework |
-| `pygo-ui` | `components` | 44 UI components (HTMX + Tailwind) |
-| `pygo-admin` | `admin` | Admin panel components (DataTable, FormBuilder) |
-| `pygo-mcp` | `mcp` | Model Context Protocol server |
-| `pygo-i18n` | `i18n` | Internationalization |
-| `pygo-docs` | — | Documentation site (Astro Starlight) |
-
----
-
-## Configuration
-
-PyGo reads configuration from `pygo.toml` (TOML format):
-
-```toml
-[project]
-name = "myapp"
-version = "0.1.0"
-
-[server]
-host = "0.0.0.0"
-port = 8080
-
-[database]
-url = "sqlite:///app.db"
-
-[logger]
-format = "json"
-level = "info"
-
-[queue]
-backend = "memory"  # or "redis"
-redis_url = "redis://localhost:6379"
-```
-
-## Environment Variables
+Environment variables:
 
 | Variable | Description | Default |
 |----------|-------------|---------|
-| `PYGO_ENV` | Environment (`dev`, `prod`) | `dev` |
-| `DATABASE_URL` | Database connection string | — |
-| `REDIS_URL` | Redis connection string | — |
-| `PYGO_JWT_SECRET` | JWT signing secret | — |
+| `PYGO_VERSION` | Version to install (e.g. `v2.2.4`, `latest`) | `latest` |
+| `PYGO_INSTALL_DIR` | Install directory | `~/.local/bin` |

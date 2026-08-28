@@ -1,101 +1,57 @@
 ---
-title: PyGo — Ultralight Go + Python Full-Stack Framework
-description: PyGo is a monolithic Go+Python+HTMX framework with a 1:1 isomorphic DSL, ultra-light dependencies, and Messagepack+UDS interoperation. Built for speed, simplicity, and developer experience.
+title: PyGo Framework
+description: PyGo — an ultralight dual-language web framework. Go owns the web layer, Python owns the domain layer, communicating over a local UDS with MessagePack.
 template: splash
 hero:
-  title: |
-    Build full-stack apps with
-    <span
-      class="font-black text-transparent
-        bg-clip-text bg-gradient-to-b
-        from-accent-500 to-accent-700
-        dark:from-accent-300 dark:to-accent-400"
-    >
-      PyGo
-    </span>
-  tagline: "The ultralight Go+Python+HTMX framework for monoliths that scale."
+  tagline: Go owns the web. Python owns the domain. One process, zero ceremony.
   actions:
     - text: Get Started
       link: /guides/getting-started/
       icon: right-arrow
+      variant: primary
     - text: View on GitHub
-      link: https://github.com/Ander-Labs/pygo
+      link: https://github.com/PyGo-Labs/pygo-framework
       icon: external
-      variant: minimal
 ---
+
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
 ## Why PyGo?
 
-<CardGrid stagger>
-<Card title="Go Native Networking" icon="globe">
-  Uses Go's native `net/http` and `database/sql` — no heavy frameworks like Gin or SQLAlchemy bloat.
-</Card>
-<Card title="Python stdlib" icon="code">
-  Leverages Python's standard library. Zero heavy frameworks. Ultra-light and fast.
-</Card>
-<Card title="Isomorphic DSL" icon="sync">
-  Write `.pgo` files once. Generates 1:1 Python (`gen_py.py`) and mechanical Go code (`gen_go.go`).
-</Card>
-<Card title="Messagepack + UDS" icon="plug">
-  Go and Python interoperate via MessagePack over Unix Domain Sockets (UDS).
-</Card>
-<Card title="HTMX First" icon="html">
-  Server-driven UI with HTMX. No client-side JavaScript framework bloat.
-</Card>
-<Card title="DevX Focused" icon="lightning-bolt">
-  Simple, fast, secure — designed for developer happiness and minimal setup.
-</Card>
+PyGo is a **monolithic-but-modular** web framework where each technology does what it is best at:
+
+- **Go** serves HTTP, renders HTML, and handles the web layer — fast, tiny, single static binary.
+- **Python** implements your domain logic, business rules, and data models — expressive, batteries-included.
+- They talk to each other over a **local Unix Domain Socket (UDS)** using **MessagePack** — no network, no serialization tax, sub-millisecond.
+
+<CardGrid>
+	<Card title="One process" icon="rocket">
+		No microservices, no container orchestration. `pygo dev` runs the Go supervisor + the Python runtime together.
+	</Card>
+	<Card title="Native dual language" icon="seti:python">
+		Write routes in Go, business logic in Python. Call Python from Go with `pygo.call(...)` and get typed results back.
+	</Card>
+	<Card title="Ultrailight" icon="seti:go">
+		No gin, no SQLAlchemy, no heavy runtimes. Native `net/http` + Python stdlib. Single binary deploys anywhere.
+	</Card>
+	<Card title="Self-updating CLI" icon="puzzle">
+		`pygo upgrade` fetches the latest release from GitHub and verifies its checksum before installing.
+	</Card>
 </CardGrid>
 
-## Features (v1.0.0)
+## At a glance
 
-- **Enum Types**: Native enum support with compile-time validation
-- **ForeignKey & JOINs**: Automatic JOIN generation and relationship handling
-- **Array[T] / Map[K]V**: Generic collection types with full type safety
-- **Optional**: Explicit nullability with `String?` syntax
-- **Scalars**: UUID, Email, DateTime, URL, Phone, Decimal — validated at compile time
-- **Transpiler**: AST visitor that mechanically generates Go and Python code
+```bash
+# Install the CLI (Linux / macOS / Windows)
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 
-## What's Included (v1.0.0)
+# Scaffold, develop, ship
+pygo new myapp
+cd myapp
+pygo dev
+pygo build --embed-python   # single binary with Python bundled
+```
 
-| Component | Status |
-|-----------|--------|
-| Enum Types | ✅ Complete |
-| ForeignKey & JOINs | ✅ Complete |
-| Array[T] / Map[K]V | ✅ Complete |
-| Optional (`Type?`) | ✅ Complete |
-| UUID, Email, DateTime | ✅ Complete |
-| AST Visitor Transpiler | ✅ Complete |
-| Code Generation (gen_py.py + gen_go.go) | ✅ Complete |
-| MessagePack + UDS Interop | ✅ Complete |
-| Hot Reload | ✅ Complete |
-| Multi-tenancy | ✅ Complete |
-| Background Jobs | ✅ Complete |
-
-## Frozen Until Stable
-
-The following are frozen (not started) until v1.0.0:
-
-- PyGo Cloud, Mobile, Desktop, Marketplace, MCP, IDE extensions
-- Native WebSockets, File Upload, Asset Pipeline, Advanced i18n
-
-## Next Steps
-
-<CardGrid stagger>
-<Card title="Getting Started" icon="rocket" href="/guides/getting-started">
-  Learn how to install PyGo and build your first app in minutes.
-</Card>
-<Card title="Tutorials (DX)" icon="document" href="/guides/tutorial-1-storage">
-  Step-by-step tutorials for every native package.
-</Card>
-<Card title="CLI Reference" icon="setting" href="/reference/cli">
-  Full CLI documentation including `pygo module` commands.
-</Card>
-<Card title="Runtime API" icon="code" href="/reference/runtime-api">
-  Native packages: storage, cache, queue, logger, auth, and more.
-</Card>
-<Card title="pygo-mcp" icon="plug" href="/guides/pygo-mcp">
-  Model Context Protocol server for AI assistant integration.
-</Card>
-</CardGrid>
+:::tip[Current version]
+The latest stable release is **v2.2.4** — Go 1.26.6, raw-binary distribution with SHA-256 checksums.
+:::

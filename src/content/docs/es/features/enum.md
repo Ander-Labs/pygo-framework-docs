@@ -1,55 +1,18 @@
 ---
 title: Tipos Enum
-description: Soporte de enums con validación en tiempo de compilación en PyGo.
+description: Cómo se modelan los valores enumerados en la capa de dominio de PyGo.
 ---
 
 # Tipos Enum
 
-PyGo proporciona soporte nativo para tipos enumerados (`enum`) con validación en tiempo de compilación. Los enums se definen en el DSL `.pgo` y se transpilan mecánicamente a código Go y Python idiomático.
+PyGo modela los valores enumerados en la **capa de dominio Python**, no en un DSL personalizado.
+Los enums son clases Python `enum.Enum` ordinarias (o constantes de cadena) que tus modelos de
+dominio usan para estado, rol y otros campos de valor fijo.
 
-## Definir un Enum
+## Definir un enum
 
-### Enums respaldados por cadena (por defecto)
-
-```pgo
-enum Status:
-  active
-  inactive
-  pending
-```
-
-### Enums numéricos
-
-```pgo
-enum Role:
-  admin=1
-  author=2
-  reader=3
-```
-
-## Código Generado
-
-### Go
-```go
-type Status string
-
-const (
-    StatusActive   Status = "active"
-    StatusInactive Status = "inactive"
-    StatusPending  Status = "pending"
-)
-
-type Role int
-
-const (
-    RoleAdmin  Role = 1
-    RoleAuthor Role = 2
-    RoleReader Role = 3
-)
-```
-
-### Python
 ```python
+# app/modules/core/app/enums.py
 import enum
 
 class Status(str, enum.Enum):
@@ -63,51 +26,41 @@ class Role(int, enum.Enum):
     READER = 3
 ```
 
-## Usar Enums en Modelos
+Los enums respaldados por cadena almacenan valores legibles por humanos (`"active"`); los enums enteros almacenan
+valores compactos (`1`, `2`, `3`).
 
-```pgo
-enum Status:
-  active
-  inactive
+## Usar enums en un modelo
 
-model User:
-  id: UUID
-  name: String
-  status: Status
-  role: Role
+```python
+from dataclasses import dataclass
+from .enums import Status, Role
+
+@dataclass
+class User:
+    id: str
+    name: str
+    status: Status
+    role: Role
 ```
 
-## Validación de Enums
+## Validación
 
-Los enums se validan en **tiempo de compilación**:
+Como el campo se tipa como `Status`, asignar un valor inválido falla en tiempo de ejecución:
 
-```pgo
-model Post:
-  title: String
-  status: Status
-
-# Válido
-post = Post(title="Hello", status=Status.published)
-
-# Inválido — error de compilación (no es un valor válido de Status)
-# post = Post(title="Hello", status="published")
+```python
+user = User(id="1", name="Ada", status=Status.ACTIVE, role=Role.ADMIN)  # OK
+# user.status = "active"  # error de tipo / error de validación
 ```
 
-## Representación en Base de Datos
+## Representación en base de datos
 
-Por defecto, PyGo almacena los enums como su **valor de cadena** en la base de datos:
+Los enums se persisten por su valor:
 
-```sql
-CREATE TABLE user (
-    id UUID PRIMARY KEY,
-    name TEXT NOT NULL,
-    status TEXT NOT NULL,  -- almacena "active", "inactive", "pending"
-    role INTEGER          -- almacena 1, 2, 3 (para enums numéricos)
-);
-```
+- enums de cadena → `TEXT` (`"active"`, `"inactive"`, `"pending"`)
+- enums enteros → `INTEGER` (`1`, `2`, `3`)
 
-## Mejores Prácticas
+## Buenas prácticas
 
-- Usa enums respaldados por cadena para valores legibles por humanos
-- Usa enums numéricos para eficiencia de almacenamiento
-- Siempre usa la constante del enum, nunca cadenas crudas
+- Prefiere enums respaldados por cadena para valores que leen humanos.
+- Prefiere enums enteros cuando importa el tamaño de almacenamiento.
+- Siempre referencia el miembro del enum, nunca un literal en crudo.

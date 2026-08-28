@@ -1,133 +1,38 @@
 ---
 title: pygo-mcp — Model Context Protocol Server
-description: MCP server for PyGo Framework — gives AI assistants awareness of modules, types, and code generation.
+description: MCP server that gives AI assistants awareness of PyGo modules, types, and project structure.
 ---
 
 # pygo-mcp — Model Context Protocol Server
 
-**pygo-mcp v0.1.0** — Model Context Protocol (MCP) server for PyGo Framework.
+`pygo-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for
+PyGo Framework. It gives AI assistants (Claude, Cursor, Windsurf, and any MCP client)
+accurate, up-to-date awareness of your PyGo project so they can help you write
+correct code instead of guessing.
 
-Gives AI assistants (Claude, Cursor, Windsurf) awareness of:
-- ✅ Framework status and modules
-- ✅ Type system and code generation
-- ✅ Module search and installation
-- ✅ Context-aware help and examples
+## What it provides
 
-## 🚀 Quick Start
+- **Project awareness** — reads `pygo.toml`, entrypoints, and the module layout.
+- **Module catalog** — lists internal and installed modules and their exported symbols.
+- **Type context** — surfaces domain models and their fields.
+- **CLI help** — explains `pygo` commands and flags from the real CLI.
+- **Context-aware examples** — generates snippets that match your project's structure.
 
-### Install in Claude Desktop
+## Install
 
-1. Clone the repo:
 ```bash
-git clone https://github.com/PyGo-labs/pygo-mcp.git
-cd pygo-mcp
+pygo module install pygo-mcp
 ```
 
-2. Add to `claude_desktop_config.json`:
-```json
-{
-  "mcpServers": {
-    "pygo": {
-      "command": "python",
-      "args": ["-m", "mcp.server"],
-      "env": {
-        "PYTHONPATH": "/path/to/pygo-mcp"
-      }
-    }
-  }
-}
-```
+Or run it directly where your editor expects an MCP server.
 
-3. Restart Claude Desktop.
+## Configure your editor
 
-### Install in Cursor
+Point the MCP client at the `pygo-mcp` binary (or `pygo mcp` if exposed as a
+subcommand in your install). The server reads the project in the current directory.
 
-Add to `.cursor/mcp.json`:
-```json
-{
-  "mcpServers": {
-    "pygo": {
-      "command": "python3",
-      "args": ["-m", "mcp.server"],
-      "env": {
-        "PYTHONPATH": "/path/to/pygo-mcp"
-      }
-    }
-  }
-}
-```
+## Notes
 
-## 🛠️ Available Tools
-
-| Tool | Description |
-|------|-------------|
-| `pygo_status` | Get framework version + installed modules |
-| `pygo_modules` | List, search, or install PyGo modules |
-| `pygo_generate` | Generate code from `.pgo` DSL |
-| `pygo_schema` | Get model schema + type definitions |
-| `pygo_help` | Context-aware help + examples |
-
-## 🎯 Available Prompts
-
-| Prompt | Description |
-|--------|-------------|
-| `pygo_expert` | Full PyGo framework expertise |
-| `pygo_code_review` | Review PyGo code with best practices |
-| `pygo_debug` | Debug PyGo errors + suggest fixes |
-
-## 🔧 Usage Examples
-
-### Ask Claude about PyGo
-
-> "Hey Claude, what modules are available in PyGo?"
-
-Claude will call `pygo_modules` and return the registry listing.
-
-### Generate code with AI assistance
-
-> "Help me create a User model with email validation in PyGo"
-
-Claude can call `pygo_generate` to scaffold the code.
-
-## 📦 Live Demo
-
-The MCP server is publicly available at:
-
-```
-https://pygo-mcp.vercel.app
-```
-
-Try the interactive playground: https://pygo-mcp.vercel.app/playground
-
-## 🏗️ Architecture
-
-```
-pygo-mcp/
-├── mcp/
-│   ├── server.py      # MCP protocol handler
-│   ├── tools.py       # Tool registrations
-│   └── prompts.py     # AI prompt templates
-├── src/main.py        # PyGo → Python generator
-├── pygo.json          # Module manifest
-└── vercel.json        # Deployment config
-```
-
-## 🔄 Integration with pygo-framework
-
-The MCP server hooks into the PyGo framework registry:
-
-```
-https://raw.githubusercontent.com/pygo-labs/pygo-registry/main/registry.json
-```
-
-Provides real-time awareness of:
-- Available modules
-- Version compatibility
-- Dependency chains
-- Feature availability
-
-## 🚀 Next Steps
-
-- [pygo-mcp API Reference](https://github.com/PyGo-labs/pygo-mcp#api-reference)
-- [pygo-framework-docs](/guides/getting-started) — start building
-- [PyGo Registry](/reference/cli#registry) — browse all modules
+- Source repository: https://github.com/PyGo-Labs/pygo-framework
+- `pygo-mcp` talks to the same project the CLI manages; it does not transpile or
+  generate code on its own — it observes your real Go + Python sources.

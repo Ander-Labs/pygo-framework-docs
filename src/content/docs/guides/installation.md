@@ -1,104 +1,114 @@
 ---
 title: Installation Guide
-description: Full installation guide for PyGo Framework on all platforms.
+description: Full installation guide for PyGo Framework on Linux, macOS, and Windows.
 ---
 
 # Installation
 
-## System Requirements
+This page covers installing the PyGo CLI in depth: the installer script, environment variables, manual download from GitHub releases, self-update, checksum verification, and troubleshooting.
 
-| Component | Minimum Version |
-|-----------|----------------|
-| Go        | 1.22+          |
-| Python    | 3.10+          |
-| OS        | Linux, macOS  |
+## System requirements
 
-> **Note:** PyGo does NOT require pnpm, npm, or Node.js. It uses Go and Python natively.
+| Component | Minimum version |
+|-----------|-----------------|
+| Go        | 1.26.6+         |
+| Python    | 3.11+           |
+| OS        | Linux, macOS, Windows |
 
-## Install Go
+> PyGo itself does **not** require Node.js. It is a Go + Python framework. (Node is only needed to build this documentation site.)
 
-### Linux (Ubuntu/Debian)
+## Option 1 — Universal installer script (recommended)
 
-```bash
-sudo apt update
-sudo apt install golang-go
-```
-
-### macOS
+The script downloads the raw binary `pygo-v{ver}-{os}-{arch}` for your platform, verifies `checksums.txt`, and installs to `~/.local/bin`:
 
 ```bash
-brew install go
-```
-
-## Install Python
-
-### Linux (Ubuntu/Debian)
-
-```bash
-sudo apt install python3 python3-venv python3-pip
-```
-
-### macOS
-
-```bash
-brew install python@3.11
-```
-
-## Install PyGo
-
-### Option 1: Universal Installer (Recommended)
-
-```bash
-curl -fsSL https://pygo.dev/install.sh | bash
+curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"
 ```
 
-This installs from GitHub releases: `Ander-Labs/pygo`.
+### Environment variables
 
-### Option 2: From Source
+| Variable            | Purpose                                                    | Default            |
+|---------------------|------------------------------------------------------------|--------------------|
+| `PYGO_VERSION`      | Pin a specific release (e.g. `2.2.4`).                     | latest release     |
+| `PYGO_INSTALL_DIR`  | Where the binary is installed.                            | `~/.local/bin`     |
 
-```bash
-git clone https://github.com/Ander-Labs/pygo.git
-cd pygo
-go build -o pygo ./cmd/pygo
-sudo mv pygo /usr/local/bin/
-```
-
-### Option 3: From GitHub Releases (when available)
+Example:
 
 ```bash
-# Download the latest release
-curl -L https://github.com/Ander-Labs/pygo/releases/latest/download/pygo-linux-amd64 -o /usr/local/bin/pygo
-chmod +x /usr/local/bin/pygo
+PYGO_VERSION=2.2.4 PYGO_INSTALL_DIR="$HOME/.bin" \
+  curl -sL https://raw.githubusercontent.com/PyGo-Labs/pygo-framework/main/install.sh | bash
 ```
 
-> **Note:** PyPI package (`pip install pygo-framework`) is not yet available. Use source installation for now.
+## Option 2 — Manual download from GitHub Releases
 
-## Project Setup
+Download the binary for your platform directly from the [releases page](https://github.com/PyGo-Labs/pygo-framework/releases) and place it on your `PATH`:
 
-After installing PyGo globally, create a new project:
+```bash
+# Linux amd64
+curl -L https://github.com/PyGo-Labs/pygo-framework/releases/latest/download/pygo-v2.2.4-linux-amd64 -o ~/.local/bin/pygo
+chmod +x ~/.local/bin/pygo
+
+# macOS arm64
+curl -L https://github.com/PyGo-Labs/pygo-framework/releases/latest/download/pygo-v2.2.4-darwin-arm64 -o ~/.local/bin/pygo
+chmod +x ~/.local/bin/pygo
+```
+
+Available platform binaries:
+
+- `pygo-v{ver}-linux-amd64`
+- `pygo-v{ver}-linux-arm64`
+- `pygo-v{ver}-darwin-amd64`
+- `pygo-v{ver}-darwin-arm64`
+- `pygo-v{ver}-windows-amd64`
+
+Each release also publishes `checksums.txt` (SHA-256) for verification.
+
+## Verifying the checksum
+
+After downloading, verify the binary against the published checksums:
+
+```bash
+curl -L https://github.com/PyGo-Labs/pygo-framework/releases/latest/download/checksums.txt -o checksums.txt
+sha256sum -c --ignore-missing checksums.txt
+```
+
+The installer script performs this verification automatically.
+
+## Option 3 — Self-update with `pygo upgrade`
+
+If you already have the CLI, upgrade it in place:
+
+```bash
+pygo upgrade
+```
+
+`pygo upgrade` downloads the latest raw binary, verifies `checksums.txt`, and installs it over the current one.
+
+## Create a project
 
 ```bash
 pygo new myapp
 cd myapp
-./install.sh  # Installs Python dependencies in venv
+pygo dev
 ```
 
-## Verify Installation
+## Troubleshooting
 
-```bash
-pygo version
-```
+**`pygo: command not found`**
+Your install directory is not on `PATH`. Run `export PATH="$HOME/.local/bin:$PATH"` (or your `PYGO_INSTALL_DIR`), or add it to your shell profile.
 
-Expected output:
+**Checksum verification failed**
+The download was interrupted or the release was repointed. Re-run the installer, or manually verify with `sha256sum -c` as shown above.
 
-```
-PyGo Framework v1.0.0
-Go runtime: go1.22+
-Python runtime: 3.10+
-```
+**`pygo dev` cannot start Python**
+Ensure `python3` is on `PATH` (matches `python.interpreter` in `pygo.toml`). Run `pygo doctor` to diagnose project health.
 
-## Next Steps
+**Wrong version installed**
+Pin a version with `PYGO_VERSION=2.2.4` for the installer, or run `pygo upgrade` after setting the desired release.
 
-- [Getting Started Guide](/guides/getting-started)
-- [Architecture Overview](/guides/architecture)
+## Next steps
+
+- **[Getting Started](/guides/getting-started/)**
+- **[Architecture](/guides/architecture/)**
+- **[CLI Reference](/reference/cli/)**

@@ -1,55 +1,18 @@
 ---
 title: Enum Types
-description: Type-safe enum support in PyGo with compile-time validation.
+description: How enumerated values are modeled in PyGo's domain layer.
 ---
 
 # Enum Types
 
-PyGo provides native support for enumerated types (`enum`) with compile-time validation. Enums are defined in the `.pgo` DSL and are mechanically transpiled to idiomatic Go and Python code.
+PyGo models enumerated values in the **Python domain layer**, not in a custom DSL.
+Enums are plain Python `enum.Enum` classes (or string constants) that your domain
+models use for status, role, and other fixed-value fields.
 
-## Defining an Enum
+## Defining an enum
 
-### String-backed Enums (Default)
-
-```pgo
-enum Status:
-  active
-  inactive
-  pending
-```
-
-### Numeric Enums
-
-```pgo
-enum Role:
-  admin=1
-  author=2
-  reader=3
-```
-
-## Generated Code
-
-### Go
-```go
-type Status string
-
-const (
-    StatusActive   Status = "active"
-    StatusInactive Status = "inactive"
-    StatusPending  Status = "pending"
-)
-
-type Role int
-
-const (
-    RoleAdmin  Role = 1
-    RoleAuthor Role = 2
-    RoleReader Role = 3
-)
-```
-
-### Python
 ```python
+# app/modules/core/app/enums.py
 import enum
 
 class Status(str, enum.Enum):
@@ -63,51 +26,41 @@ class Role(int, enum.Enum):
     READER = 3
 ```
 
-## Using Enums in Models
+String-backed enums store human-readable values (`"active"`); integer enums store
+compact values (`1`, `2`, `3`).
 
-```pgo
-enum Status:
-  active
-  inactive
+## Using enums in a model
 
-model User:
-  id: UUID
-  name: String
-  status: Status
-  role: Role
+```python
+from dataclasses import dataclass
+from .enums import Status, Role
+
+@dataclass
+class User:
+    id: str
+    name: str
+    status: Status
+    role: Role
 ```
 
-## Enum Validation
+## Validation
 
-Enums are validated at **compile time**:
+Because the field is typed as `Status`, assigning an invalid value fails at runtime:
 
-```pgo
-model Post:
-  title: String
-  status: Status
-
-# Valid
-post = Post(title="Hello", status=Status.published)
-
-# Invalid — compile-time error (not a valid Status value)
-# post = Post(title="Hello", status="published")
+```python
+user = User(id="1", name="Ada", status=Status.ACTIVE, role=Role.ADMIN)  # OK
+# user.status = "active"  # type error / validation error
 ```
 
-## Database Representation
+## Database representation
 
-By default, PyGo stores enums as their **string value** in the database:
+Enums are persisted by their value:
 
-```sql
-CREATE TABLE user (
-    id UUID PRIMARY KEY,
-    name TEXT NOT NULL,
-    status TEXT NOT NULL,  -- stores "active", "inactive", "pending"
-    role INTEGER          -- stores 1, 2, 3 (for numeric enums)
-);
-```
+- string enums → `TEXT` (`"active"`, `"inactive"`, `"pending"`)
+- integer enums → `INTEGER` (`1`, `2`, `3`)
 
-## Best Practices
+## Best practices
 
-- Use string-backed enums for human-readable values
-- Use numeric enums for storage efficiency when values don't need to be human-readable
-- Always use the enum constant, never raw strings
+- Prefer string-backed enums for values that humans read.
+- Prefer integer enums when storage size matters.
+- Always reference the enum member, never a raw literal.

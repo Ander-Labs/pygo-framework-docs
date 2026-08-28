@@ -1,92 +1,68 @@
 ---
-title: Tutorial 1 — Hola Mundo con Storage
-description: Construye una app de upload de archivos usando el paquete storage nativo de PyGo.
+title: Tutorial 1 — Almacenamiento de archivos
+description: Construye un flujo de subida de archivos en PyGo usando un módulo de dominio Python y una ruta HTTP de Go.
 ---
 
-# Tutorial 1: Hola Mundo con Storage
+# Tutorial 1 — Almacenamiento de archivos
 
-Este tutorial muestra cómo construir una aplicación de subida de archivos usando el **paquete nativo `storage` de PyGo** — almacenamiento local que funciona sin configuración.
+Este tutorial construye un pequeño flujo de subida de archivos usando la arquitectura real de PyGo:
+un **módulo de dominio Python** maneja la escritura del archivo, y la **capa web Go** sirve
+la ruta HTTP.
 
-## 🎯 Qué construirás
+## Qué vas a construir
 
-Una app sencilla para:
-- Subir archivos con un formulario
-- Listar archivos subidos
-- Descargar archivos por ID
+- Una ruta HTTP `POST /upload` (Go) que recibe un archivo.
+- Una función Python que guarda el archivo en `./uploads` y devuelve una URL pública.
+- Una ruta `GET /files/:id` que lo sirve de vuelta.
 
-## 📁 Estructura
+## 1. Módulo de dominio Python
 
-```
-myapp/
-├── app/
-│   ├── web/
-│   │   └── upload.pgo      ← Modelo, handler, ruta
-│   └── templates/
-│       └── upload.html     ← Formulario HTMX + lista
-└── pygo.toml
-```
+```python
+# app/modules/storage/app/storage.py
+import os
+import uuid
 
-## 📝 Paso 1: Define el Modelo & Handler
+UPLOAD_DIR = os.path.join(os.getcwd(), "uploads")
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-Crea `app/web/upload.pgo`:
-
-```pgo
-# Importar el paquete storage (incluido en PyGo)
-from storage import LocalStore
-
-# Modelo para registrar archivos
-model UploadedFile:
-  id: String
-  filename: String
-  content_type: String
-  size: Integer
-  created: DateTime
-
-# Inicializar storage local
-store = LocalStore("./uploads", "/files")
-
-handler upload:
-  upload_file(file: File) -> String:
-    result = store.save(file)
-    return f"Archivo guardado: {result['id']}"
-
-route POST /upload -> upload
+def save_file(filename: str, data: bytes) -> dict:
+    fid = uuid.uuid4().hex
+    path = os.path.join(UPLOAD_DIR, fid)
+    with open(path, "wb") as f:
+        f.write(data)
+    return {"id": fid, "url": f"/files/{fid}", "name": filename}
 ```
 
-## 📝 Paso 2: Template con HTMX
+## 2. Ruta HTTP Go
 
-Crea `app/templates/upload.html`:
-
-```html
-<div x-data="{ uploading: false }">
-  <form
-   hx-post="/upload"
-    hx-swap="outerHTML"
-    enctype="multipart/form-data"
-    @submit="uploading = true"
-  >
-    <input type="file" name="file" required />
-    <button :disabled="uploading">
-      <span x-show="!uploading">Subir</span>
-      <span x-show="uploading">Subiendo...</span>
-    </button>
-  </form>
-</div>
+```go
+// app/modules/storage/web/handler.go (conceptual)
+func Upload(w http.ResponseWriter, r *http.Request) {
+    file, header, err := r.FormFile("file")
+    if err != nil { http.Error(w, err.Error(), 400); return }
+    defer file.Close()
+    data, _ := io.ReadAll(file)
+    result := pygo.Call("storage.save_file", header.Filename, data)
+    json.NewEncoder(w).Encode(result)
+}
 ```
 
-## 📝 Paso 3: Ejecutar y Probar
+## 3. Servirlo de vuelta
 
-```bash
-pygo dev
-curl -F "file=@test.txt" http://localhost:8080/upload
+```go
+http.HandleFunc("/files/", func(w http.ResponseWriter, r *http.Request) {
+    id := strings.TrimPrefix(r.URL.Path, "/files/")
+    http.ServeFile(w, r, filepath.Join("uploads", id))
+})
 ```
 
-## 🏗️ Cómo funciona
+## Cómo encaja todo
 
-1. `from storage import LocalStore` → transpiler genera código Go + Python
-2. Runtime inicializa storage al iniciar
-3. Handler usa `store.save(file)` de forma transparente
+El navegador llega a Go (HTTP rápido). Go llama al módulo Python sobre el UDS con
+MessagePack y obtiene un resultado tipado de vuelta. Python es dueño de la lógica de archivos; Go es dueño de la
+transmisión. Ejecútalo todo con `pygo dev`.
 
-## Próximos pasos
-- [Tutorial 2: Multitenancy con Auth](/es/guides/tutorial-2-multitenancy)
-- [pygo module CLI](/es/reference/cli) (instala paquetes adicionales)
+## Siguientes pasos
+
+- Añade validación de tamaño/tipo en `save_file`.
+- Mueve `UPLOAD_DIR` a `pygo.toml` bajo `[server]` o una configuración de almacenamiento.

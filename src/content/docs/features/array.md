@@ -1,134 +1,51 @@
 ---
-title: Array[T]
-description: Generic array types with full type safety in PyGo.
+title: Array Types
+description: Collections of values in PyGo domain models.
 ---
 
-# Array[T]
+# Array Types
 
-PyGo provides first-class support for generic array types using the `Array[T]` syntax. Arrays are type-safe at compile time and mechanically transpiled to idiomatic Go slices and Python lists.
+PyGo represents collections in the **Python domain layer** using standard Python
+containers (`list`, `set`). There is no special DSL type — your models use plain
+typed collections.
 
-## Basic Usage
+## Lists
 
-```pgo
-model Team:
-  name: String
-  members: Array[String]    # Array of strings
-  scores: Array[Int]        # Array of integers
-```
-
-## Nested Arrays
-
-```pgo
-model Matrix:
-  data: Array[Array[Float]]  # 2D array of floats
-```
-
-## Arrays of Models
-
-```pgo
-model User:
-  name: String
-  tags: Array[String]
-
-model Project:
-  title: String
-  users: Array[User]  # Array of model instances
-```
-
-## Type Safety
-
-Arrays are validated at compile time:
-
-```pgo
-team = Team(name="Alpha", members=["Alice", "Bob"])
-
-# Valid — all elements are String
-team.members = ["Alice", "Bob", "Charlie"]
-
-# Invalid — the transpiler rejects this (Int is not String)
-# team.members = ["Alice", 42]
-```
-
-## Generated Code
-
-**Go:**
-```go
-type Team struct {
-    Name    string
-    Members []string
-    Scores  []int
-}
-```
-
-**Python:**
 ```python
-class Team(BaseModel):
+from dataclasses import dataclass
+from typing import List
+
+@dataclass
+class User:
+    id: str
     name: str
-    members: list[str]
-    scores: list[int]
+    tags: List[str] = None          # ["admin", "beta"]
+    roles: List[str] = None
 ```
 
-## Database Representation
-
-Arrays are stored in the database based on the backend:
-
-- **PostgreSQL**: Native `ARRAY` type
-- **SQLite**: JSON-encoded array
-
-```sql
--- SQLite (JSON-encoded)
-CREATE TABLE team (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL,
-    members TEXT,    -- JSON: ["Alice", "Bob", "Charlie"]
-    scores TEXT      -- JSON: [10, 20, 30]
-);
-```
-
-## Array Operations
-
-PyGo provides a set of operations that work on arrays in both Go and Python:
-
-### Append
+## Sets
 
 ```python
-team.members.append("David")
+from typing import Set
+
+permissions: Set[str] = {"read", "write"}
 ```
 
-### Extend
+## Nested collections
 
 ```python
-team.members.extend(["Eve", "Frank"])
+from typing import List, Dict
+
+matrix: List[List[int]] = [[1, 2], [3, 4]]
 ```
 
-### Filter (in handler)
+## Persistence
 
-```pgo
-handler listActiveUsers:
-  list(team_id: UUID) -> Array[User]:
-    team = Team.find(team_id)
-    return team.members.filter(active=True)
-```
+Collections are serialized by the data layer (e.g. JSON for relational backends,
+or native arrays for document stores) and reconstructed into Python containers on read.
 
-### Length
+## Best practices
 
-```python
-count = len(team.members)
-```
-
-## Nullable Arrays
-
-Use `Array[T]?` for nullable arrays:
-
-```pgo
-model Team:
-  name: String
-  members: Array[String]? = None  # Can be NULL
-```
-
-## Best Practices
-
-- Use `Array[String]` for homogeneous string collections
-- Use `Array[Model]` for embedded model references
-- Avoid arrays of arrays for better database compatibility
-- Use `Array[String]?` for optional arrays (can be NULL)
+- Type your collections with `typing` for clarity and tooling support.
+- Default mutable collections to `None` or a factory (`field(default_factory=list)`)
+  to avoid shared-state bugs.

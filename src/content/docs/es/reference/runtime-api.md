@@ -1,222 +1,405 @@
 ---
-title: API Runtime
-description: Referencia de la API runtime de PyGo.
+title: API del Runtime
+description: Paquetes nativos incluidos en el núcleo del PyGo Framework.
 ---
 
-# API Runtime
+# API del Runtime de PyGo — Paquetes nativos
 
-El runtime de PyGo proporciona los tipos y funciones principales disponibles en archivos `.pgo`.
+El PyGo Framework incluye varios **paquetes nativos** escritos en Go con APIs compatibles con Python. Estos paquetes vienen integrados con el framework — no se requieren dependencias externas.
 
-## Importaciones Principales
+## 📦 Lista de paquetes
 
-```python
-from pygo import App, model, route, Optional, Array, Map
+| Paquete | Categoría | Descripción |
+|---------|----------|-------------|
+| [`core`](#core) | Núcleo | AutoID, Enum, Array[T], Map[K]V, Optional, UUID, Email, DateTime |
+| [`http`](#http) | Núcleo | Servidor, enrutado, middleware, plantillas |
+| [`storage`](#storage) | Infraestructura | Subida de archivos, almacenamiento local + compatible con S3 |
+| [`cache`](#cache) | Infraestructura | Caché en memoria + Redis con TTL |
+| [`queue`](#queue) | Infraestructura | Trabajos en segundo plano, backend en memoria + Redis |
+| [`logger`](#logger) | Infraestructura | Registro estructurado JSON/texto, 5 niveles |
+| [`validator`](#validator) | Funcionalidad | Validación de input, reglas de struct |
+| [`mailer`](#mailer) | Funcionalidad | Email SMTP, plantillas, envío masivo |
+| [`backup`](#backup) | Infraestructura | Exportación de BD, archivo de archivos, prune |
+| [`multitenancy`](#multitenancy) | Funcionalidad | Aislamiento de tenant, middleware de detección |
+| [`auth`](#auth) | Funcionalidad | Sesiones, JWT, OAuth, RBAC |
+
+---
+
+## Núcleo
+
+### `model`
+
+Clase base para todos los modelos de datos.
+
+```pgo
+model User:
+  id: UUID
+  email: Email
+  name: String
+  created: DateTime
 ```
 
-## App
+### `AutoID`
 
-La clase principal de la aplicación.
+Campo entero de autoincremento.
 
-### Métodos
-
-#### `app.run(port, host)`
-
-Iniciar el servidor HTTP.
-
-```python
-if __name__ == "__main__":
-    app.run(port=8080)
+```pgo
+model Post:
+  id: AutoID
+  title: String
 ```
 
-#### `app.on_error(handler)`
+### `Enum`
 
-Registrar un manejador de errores global.
+Tipo enumerado de cadena.
 
-```python
-@app.on_error
-def handle_error(error: Exception, scope: dict) -> dict:
-    return {"error": str(error), "status": 500}
+```pgo
+enum Status:
+  draft
+  published
+  archived
+
+model Article:
+  status: Status
 ```
 
-#### `app.middleware(handler)`
+### `Array[T]`
 
-Añadir un middleware al pipeline de peticiones.
+Arreglo de cualquier tipo.
 
-```python
-@app.middleware
-async def auth_middleware(request, next):
-    token = request.headers.get("Authorization")
-    if not validate_token(token):
-        return {"error": "Unauthorized", "status": 401}
-    return await next(request)
+```pgo
+model User:
+  tags: Array[String]
+  roles: Array[Enum]
 ```
 
-## Decorador Route
+### `Map[K]V`
 
-Definir rutas HTTP.
+Tipo mapa.
 
-```python
-@route("/")
-def index():
-    return {"message": "Hello, World!"}
-
-@route("/users/{id}")
-def get_user(id: str):
-    user = User.get(id=id)
-    return user.to_dict()
+```pgo
+model Config:
+  settings: Map[String]String
 ```
 
-### Parámetros de Ruta
+### `Optional[T]`
 
-```python
-@route("/users/{user_id:int}")
-def get_user(user_id: int):
-    return User.get(id=user_id)
+Tipo nulable/opcional.
 
-@route("/posts/{slug:str}")
-def get_post(slug: str):
-    return Post.get(slug=slug)
+```pgo
+model User:
+  name: String
+  phone: String?  # Opcional
 ```
 
-### Métodos HTTP
+---
 
-```python
-@route("/users", methods=["GET"])
-def list_users():
-    return User.all()
+## HTTP
 
-@route("/users", methods=["POST"])
-def create_user(data: dict):
-    return User.create(**data)
+### `Server`
+
+Servidor HTTP construido sobre `net/http` de Go.
+
+```pgo
+server = http.Server(
+  host="0.0.0.0",
+  port=8080,
+)
 ```
 
-## Decorador Model
+### `route`
 
-Definir modelos de datos con mapeo automático de base de datos.
+Define rutas HTTP.
 
-```python
-from pygo import model, field
-from uuid import UUID
-from datetime import DateTime
+```pgo
+handler hello:
+  hello(name: String) -> String:
+    return f"Hello, {name}!"
 
-@model
-class User:
-    id: UUID(auto=True)
-    name: str
-    email: str
-    created_at: DateTime(auto_now_add=True)
+route GET /hello/:name -> hello
 ```
 
-### Tipos de Campo
+### `Middleware`
 
-#### Tipos Básicos
+Middleware HTTP.
 
-| Tipo Python | Tipo Go  | Tipo DB    |
-|------------|----------|------------|
-| `str`      | `string` | `TEXT`     |
-| `int`      | `int`    | `INTEGER`  |
-| `float`    | `float64`| `REAL`     |
-| `bool`     | `bool`   | `BOOLEAN`  |
-| `UUID`     | `uuid.UUID` | `UUID`  |
-| `Email`    | `string` | `TEXT`     |
-| `DateTime` | `time.Time` | `TIMESTAMP` |
+```pgo
+from http import Middleware
 
-#### Tipos Genéricos
+log_mw = Middleware(next => {
+  log.info("Request", {"path": request.path})
+  next()
+})
 
-| Tipo PyGo       | Equivalente Python | Equivalente Go  |
-|-----------------|--------------------|-----------------|
-| `Array[T]`      | `list[T]`          | `[]T`           |
-| `Map[K, V]`     | `dict[K, V]`       | `map[K]V`       |
-| `Optional[T]`   | `T \| None`        | `*T`            |
-
-### Métodos de Modelo
-
-#### `Model.get(**kwargs)`
-
-Obtener un registro único por valores de campo.
-
-```python
-user = User.get(id="12345678-1234-5678-1234-567812345678")
+server.use(log_mw)
 ```
 
-#### `Model.all(select_related=None)`
+---
 
-Obtener todos los registros.
+## Storage
 
-```python
-users = User.all()
-users_with_posts = User.all(select_related=['posts'])
+### `LocalStore`
+
+Almacenamiento en el sistema de archivos local.
+
+```pgo
+from storage import LocalStore
+
+store = LocalStore(
+  basePath="./uploads",
+  baseURL="/files",
+)
+
+# En el handler
+result = store.save(file)
+return {"id": result["id"], "url": result["url"]}
 ```
 
-#### `Model.filter(**kwargs)`
+### `S3Store`
 
-Filtrar registros por valores de campo.
+Almacenamiento compatible con S3 (requiere configuración).
 
-```python
-active_users = User.filter(is_active=True)
-admin_users = User.filter(role="admin", is_active=True)
+```pgo
+from storage import S3Store
+
+store = S3Store(
+  bucket="my-bucket",
+  region="us-east-1",
+  access_key=os.environ["AWS_ACCESS_KEY"],
+  secret_key=os.environ["AWS_SECRET_KEY"],
+)
 ```
 
-#### `Model.create(**kwargs)`
+---
 
-Crear un nuevo registro.
+## Cache
 
-```python
-user = User.create(name="Alice", email="alice@example.com")
+### `NewMemoryCache`
+
+Caché en memoria (auto-evicción por TTL).
+
+```pgo
+from cache import NewMemoryCache
+
+cache = NewMemoryCache()
+
+cache.set("key", "value", ttl=3600)  # 1 hora
+val = cache.get("key")
 ```
 
-#### `Model.update(**kwargs)`
+### `NewRedisCache`
 
-Actualizar registros que coinciden con los criterios de filtro.
+Caché respaldada por Redis.
 
-```python
-User.filter(role="user").update(is_premium=True)
+```pgo
+from cache import NewRedisCache
+
+cache = NewRedisCache("redis://localhost:6379")
 ```
 
-#### `Model.delete(**kwargs)`
+---
 
-Eliminar registros que coinciden con los criterios de filtro.
+## Queue
 
-```python
-User.filter(is_active=False).delete()
+### `NewQueue`
+
+Cola de trabajos con autoselección de backend.
+
+```pgo
+from queue import NewQueue
+
+jobs = NewQueue()
+
+# Despacha un trabajo
+jobs.dispatch("send_email", {"to": "user@example.com", "subject": "Hello"})
 ```
 
-#### `Model.count()`
-
-Contar registros coincidentes.
+### Job Handlers (Python)
 
 ```python
-count = User.filter(is_active=True).count()
+from queue import job_handler
+
+@job_handler("send_email")
+def send_email(payload):
+    # Esto se ejecuta en Python
+    from mailer import Send
+    Send(to=[payload["to"]], subject=payload["subject"], html=payload["html"])
 ```
 
-## Funciones de Respuesta
+---
 
-### `render(template, **context)`
+## Logger
 
-Renderizar una plantilla HTML.
+### `Default`
 
-```python
-@route("/")
-def index():
-    return render("index", title="Home", users=User.all())
+Instancia de logger por defecto.
+
+```pgo
+from logger import Default
+
+log = Default(
+  format="json",
+  level="info",
+  service="myapp",
+)
+
+log.info("User logged in", {"user_id": user.id})
+log.error("Database error", {"error": str(e)})
+log.debug("Debug info", {"data": variable})
 ```
 
-### `json(data)`
+### Niveles
 
-Devolver una respuesta JSON.
+| Nivel | Uso |
+|-------|-------|
+| `debug` | Información detallada de depuración |
+| `info` | Eventos de negocio clave |
+| `warn` | Errores esperados (404, límite de tasa) |
+| `error` | Errores inesperados |
+| `fatal` | Errores críticos (detiene la app) |
 
-```python
-@route("/api/users")
-def api_users():
-    return json([u.to_dict() for u in User.all()])
+---
+
+## Validator
+
+### `ValidateStruct`
+
+Valida los campos del struct.
+
+```pgo
+from validator import ValidateStruct
+
+errors = ValidateStruct(model_instance)
+if errors:
+  log.error("Validation failed", {"errors": errors})
 ```
 
-### `redirect(url, status=302)`
+### `AddRule`
 
-Devolver una respuesta de redirección.
+Registra reglas de validación personalizadas.
 
-```python
-@route("/old-page")
-def old_page():
-    return redirect("/new-page", status=301)
+```pgo
+from validator import AddRule
+
+AddRule("strong_password", lambda p: len(p) >= 8)
+```
+
+---
+
+## Mailer
+
+### `Send`
+
+Envía un único email.
+
+```pgo
+from mailer import Send
+
+Send(
+  to=["user@example.com"],
+  subject="Welcome!",
+  html="<h1>Welcome</h1>",
+  text="Welcome!",
+)
+```
+
+### `SendBulk`
+
+Envía múltiples emails.
+
+```pgo
+from mailer import SendBulk
+
+SendBulk(messages=[...])
+```
+
+### `WithTemplate`
+
+Carga una plantilla de email HTML.
+
+```pgo
+from mailer import WithTemplate
+
+tmpl = WithTemplate("emails/welcome.html")
+html = tmpl.render({"name": user.name})
+```
+
+---
+
+## Backup
+
+### `Manager`
+
+Gestor de respaldo para base de datos y archivos.
+
+```pgo
+from backup import Manager
+
+backup = Manager()
+backup.BackupDatabase("daily-backup")
+backup.BackupFiles("./uploads", "uploads-backup")
+backup.Prune(max_backups=7)
+```
+
+---
+
+## Multi-Tenancy
+
+### `Store`
+
+Registro y proveedor de tenants.
+
+```pgo
+from multitenancy import Store
+
+tenants = Store()
+tenants.Register({"id": "acme", "name": "Acme Corp", "plan": "pro"})
+```
+
+### `Middleware`
+
+Middleware de detección de tenant.
+
+```pgo
+from multitenancy import Middleware
+
+server.use(Middleware(tenants))
+```
+
+---
+
+## Auth
+
+### `Manager`
+
+Gestor de autenticación.
+
+```pgo
+from auth import Manager
+
+auth = Manager(jwt_secret="secret", jwt_duration=24*time.hour)
+```
+
+### `generate_token`
+
+Crea un token JWT.
+
+```pgo
+token = auth.generate_token({"uid": user.id, "role": user.role})
+```
+
+### `require_auth`
+
+Middleware que requiere autenticación.
+
+```pgo
+route GET /dashboard -> auth.require_auth -> dashboard
+```
+
+### `require_role`
+
+Middleware que requiere un rol específico.
+
+```pgo
+route GET /admin -> auth.require_role("admin") -> admin_panel
 ```

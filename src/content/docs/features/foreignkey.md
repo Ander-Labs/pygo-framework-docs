@@ -1,138 +1,66 @@
 ---
-title: ForeignKey & JOINs
-description: Automatic JOIN generation and relationship handling with ForeignKey in PyGo.
+title: Foreign Keys & Relations
+description: Modeling relationships between domain models in PyGo.
 ---
 
-# ForeignKey & JOINs
+# Foreign Keys & Relations
 
-PyGo provides automatic foreign key relationship handling with compile-time JOIN generation. Foreign keys are defined in the `.pgo` DSL and the transpiler generates idiomatic Go and Python code with proper SQL JOIN support.
+PyGo models relationships in the **Python domain layer**. There is no DSL
+`ForeignKey` declaration; you express relations with typed references and let the
+data layer persist them as foreign keys.
 
-## Defining Relationships
+## One-to-many
 
-### One-to-Many (ForeignKey)
-
-```pgo
-model Author:
-  id: UUID
-  name: String
-  email: Email
-
-model Post:
-  title: String
-  content: String
-  author: ForeignKey[User]
-  author_id: UUID
-```
-
-### Explicit Foreign Key Declaration
-
-```pgo
-foreignKey user_id -> User
-```
-
-This generates a `get_user()` method that fetches the related `User` record.
-
-## Generated Code
-
-### Python (gen_py.py)
 ```python
-class Post(BaseModel):
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+@dataclass
+class Author:
+    id: str
+    name: str
+
+@dataclass
+class Post:
+    id: str
     title: str
-    content: str
-    author_id: str
-    author: User  # ForeignKey field
-
-    def get_user(self) -> User:
-        return User.find(self.author_id)
+    author_id: str                 # FK -> Author.id
+    tags: List[str] = field(default_factory=list)
 ```
 
-### Go (gen_go.go)
-```go
-type Post struct {
-    Title    string
-    Content  string
-    AuthorID string
-    Author   User
-}
+## Many-to-many
 
-func (p *Post) GetUser() *User {
-    return UserFind(p.AuthorID)
-}
-```
-
-## Querying with JOINs
-
-PyGo automatically generates JOIN queries when you access related models:
+Use an association table or a join model:
 
 ```python
-# Get author for a post (single query, JOIN)
-post = Post.find(id)
-author = post.get_user()
+@dataclass
+class PostTag:
+    post_id: str
+    tag_id: str
 ```
 
-## Foreign Key Options
+## Loading relations
 
-### CASCADE Delete
-
-```pgo
-model Post:
-  title: String
-  user: ForeignKey[User]  # Default: protect
-```
-
-### Multiple Foreign Keys
-
-```pgo
-model Comment:
-  content: String
-  author_id: UUID
-  post_id: UUID
-  author: ForeignKey[User]
-  post: ForeignKey[Post]
-```
-
-## Many-to-Many Relationships
-
-```pgo
-model Tag:
-  name: String
-
-model Article:
-  title: String
-  content: String
-  tags: Array[Tag]
-```
-
-## Reverse Relations
-
-Access reverse relationships automatically:
+The data layer can eager- or lazy-load the related row:
 
 ```python
-author = Author.find(id)
-# Get all posts by this author
-posts = Post.filter(author_id=author.id)
+author = repo.get(Author, post.author_id)
 ```
 
-## Database Schema
+## JOINs
 
-```sql
-CREATE TABLE author (
-    id UUID PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL
-);
+For read-heavy views, query with an explicit join instead of N+1 lookups:
 
-CREATE TABLE post (
-    id INTEGER PRIMARY KEY,
-    title TEXT NOT NULL,
-    content TEXT NOT NULL,
-    author_id UUID NOT NULL,
-    FOREIGN KEY (author_id) REFERENCES author(id) ON DELETE CASCADE
-);
+```python
+rows = repo.query("""
+    SELECT p.*, a.name AS author_name
+    FROM post p JOIN author a ON p.author_id = a.id
+    WHERE p.author_id = ?
+""", post.author_id)
 ```
 
-## Performance Considerations
+## Best practices
 
-- Use `filter()` with foreign key fields for indexed lookups
-- JOINs are generated automatically when using `get_<relation>()` methods
-- Consider denormalization for frequently accessed relationships
+- Store the foreign key (`author_id`), not the full object, on the child row.
+- Keep relation traversal explicit in the domain layer to avoid hidden queries.
+- Index FK columns in the database definition.

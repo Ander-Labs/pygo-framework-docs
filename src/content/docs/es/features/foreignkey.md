@@ -1,138 +1,66 @@
 ---
-title: ForeignKey & JOINs
-description: Generación automática de JOINs y manejo de relaciones con ForeignKey en PyGo.
+title: Claves foráneas y relaciones
+description: Modelar relaciones entre modelos de dominio en PyGo.
 ---
 
-# ForeignKey & JOINs
+# Claves foráneas y relaciones
 
-PyGo proporciona manejo automático de relaciones de clave foránea con generación de JOINs en tiempo de compilación. Las claves foráneas se definen en el DSL `.pgo` y el transpiler genera código Python y Go idiomático con soporte SQL JOIN apropiado.
+PyGo modela las relaciones en la **capa de dominio Python**. No hay una declaración DSL
+`ForeignKey`; expresas las relaciones con referencias tipadas y dejas que la
+capa de datos las persista como claves foráneas.
 
-## Definir Relaciones
+## Uno a muchos
 
-### Uno-a-Muchos (ForeignKey)
-
-```pgo
-model Author:
-  id: UUID
-  name: String
-  email: Email
-
-model Post:
-  title: String
-  content: String
-  author: ForeignKey[User]
-  author_id: UUID
-```
-
-### Declaración Explícita de Foreign Key
-
-```pgo
-foreignKey user_id -> User
-```
-
-Esto genera un método `get_user()` que obtiene el `User` relacionado.
-
-## Código Generado
-
-### Python (gen_py.py)
 ```python
-class Post(BaseModel):
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+@dataclass
+class Author:
+    id: str
+    name: str
+
+@dataclass
+class Post:
+    id: str
     title: str
-    content: str
-    author_id: str
-    author: User  # Campo ForeignKey
-
-    def get_user(self) -> User:
-        return User.find(self.author_id)
+    author_id: str                 # FK -> Author.id
+    tags: List[str] = field(default_factory=list)
 ```
 
-### Go (gen_go.go)
-```go
-type Post struct {
-    Title    string
-    Content  string
-    AuthorID string
-    Author   User
-}
+## Muchos a muchos
 
-func (p *Post) GetUser() *User {
-    return UserFind(p.AuthorID)
-}
-```
-
-## Consultas con JOINs
-
-PyGo genera automáticamente consultas JOIN cuando accedes a modelos relacionados:
+Usa una tabla de asociación o un modelo de unión:
 
 ```python
-# Obtener el autor de un post (consulta única, JOIN)
-post = Post.find(id)
-author = post.get_user()
+@dataclass
+class PostTag:
+    post_id: str
+    tag_id: str
 ```
 
-## Opciones de Foreign Key
+## Cargar relaciones
 
-### Eliminación en Cadena (CASCADE)
-
-```pgo
-model Post:
-  title: String
-  user: ForeignKey[User]  # Por defecto: protect
-```
-
-### Múltiples Foreign Keys
-
-```pgo
-model Comment:
-  content: String
-  author_id: UUID
-  post_id: UUID
-  author: ForeignKey[User]
-  post: ForeignKey[Post]
-```
-
-## Relaciones Muchos-a-Muchos
-
-```pgo
-model Tag:
-  name: String
-
-model Article:
-  title: String
-  content: String
-  tags: Array[Tag]
-```
-
-## Relaciones Inversas
-
-Accede a relaciones inversas automáticamente:
+La capa de datos puede cargar la fila relacionada de forma eager o lazy:
 
 ```python
-author = Author.find(id)
-# Obtener todos los posts de este autor
-posts = Post.filter(author_id=author.id)
+author = repo.get(Author, post.author_id)
 ```
 
-## Esquema de Base de Datos
+## JOINs
 
-```sql
-CREATE TABLE author (
-    id UUID PRIMARY KEY,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL
-);
+Para vistas con muchas lecturas, consulta con un join explícito en lugar de búsquedas N+1:
 
-CREATE TABLE post (
-    id INTEGER PRIMARY KEY,
-    title TEXT NOT NULL,
-    content TEXT NOT NULL,
-    author_id UUID NOT NULL,
-    FOREIGN KEY (author_id) REFERENCES author(id) ON DELETE CASCADE
-);
+```python
+rows = repo.query("""
+    SELECT p.*, a.name AS author_name
+    FROM post p JOIN author a ON p.author_id = a.id
+    WHERE p.author_id = ?
+""", post.author_id)
 ```
 
-## Consideraciones de Rendimiento
+## Buenas prácticas
 
-- Usa `filter()` con campos de clave foránea para búsquedas indexadas
-- Los JOINs se generan automáticamente al usar métodos `get_<relación>()`
-- Considera desnormalización para relaciones accedidas frecuentemente
+- Almacena la clave foránea (`author_id`), no el objeto completo, en la fila hija.
+- Mantén el recorrido de relaciones explícito en la capa de dominio para evitar consultas ocultas.
+- Indexa las columnas FK en la definición de la base de datos.
